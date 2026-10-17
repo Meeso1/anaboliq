@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "tool_permissions": {
+      "default": "allow",
+      "tools": {
+        "edit_file": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "write_file": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "create_directory": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "delete_path": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "move_path": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "copy_path": {
+          "default": "allow",
+          "always_deny": [
+            { "pattern": "(^|/)\\.git(/|$)" }
+          ]
+        },
+        "skill": {
+          "default": "allow"
+        },
+        "terminal": {
+          "default": "confirm",
+          "always_deny": [
+            { "pattern": "\\bgit\\b.*\\bpush\\b" },
+            { "pattern": "\\bgit\\s+remote\\s+(remove|rm|rename|set-url)\\b" }
+          ],
+          "always_allow": [
+            {
+              "pattern": "^(GIT_EDITOR=true\\s+)?git\\s+(--no-pager\\s+|--no-optional-locks\\s+)*(status|log|diff|show|branch|tag|stash|rev-parse|ls-files|blame|shortlog|describe|reflog|fetch|add|commit|checkout|switch|restore|merge|rebase|cherry-pick|rm|mv|reset)\\b"
+            },
+            {
+              "pattern": "^flutter\\s+(analyze|test|pub|build|doctor)\\b"
+            },
+            {
+              "pattern": "^dart\\s+(analyze|test|format|fix|pub|run)\\b"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

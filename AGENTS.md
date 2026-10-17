@@ -29,7 +29,21 @@ progress tracking over time (not just logging individual sessions).
 - Must be buildable as an installable **APK** for local sideloading (no Play
   Store distribution planned at this stage).
 
+## Workflow & Documentation Mandate
+
+This project uses Spec-Driven Development, Architecture Decision Records (ADRs), and per-file Task tracking in `docs/`:
+
+- `docs/specs/` — High-level behavioral and domain specifications (with links to code entry points, no code/schema dumps).
+- `docs/adr/` — Architecture Decision Records documenting technical choices, rationale, and tradeoffs.
+- `docs/tasks/` — Individual `TASK-NNNN-<slug>.md` files for requirements, features, bugs, tech-debt, and chores.
+
+### Mandatory Skill Usage & Permissions
+
+- **Before making any code changes** (features, bug fixes, refactors, chores), you **must** automatically load and follow the `dev-workflow` skill (`.agents/skills/dev-workflow/SKILL.md`) without waiting for the user to invoke it manually.
+- **After completing code changes**, you **must** execute the `review-and-introspect` skill (`.agents/skills/review-and-introspect/SKILL.md`) to perform immediate code cleanup and log any emergent structural friction as `tech-debt` tasks.
+- Use `manage-spec`, `manage-adr`, and `manage-task` whenever creating or updating specs, ADRs, or task files.
+- **Command Allowlist Maintenance:** Project-scoped tool permissions live in `.zed/settings.json`. Whenever you need to run a terminal command required by the project workflow that is not yet matched by `agent.tool_permissions.tools.terminal.always_allow` (causing a manual confirmation prompt), propose and apply an edit to `.zed/settings.json` to add a narrow regex pattern for that command to `always_allow` (Zed will automatically prompt the user to approve the `.zed/settings.json` edit). Never allow `git push` or remote-destructive git commands.
+
 ## Status
 
-This file is intentionally minimal and will be expanded (project structure,
-conventions, code style, etc.) as the project develops.
+This file is intentionally minimal and delegates specific workflows to `.agents/skills/`.
