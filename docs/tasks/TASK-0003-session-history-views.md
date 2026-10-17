@@ -1,0 +1,38 @@
+---
+id: TASK-0003
+title: Session history views (calendar + list)
+query: status:open type:feature priority:medium
+created: 2026-10-17
+updated: 2026-10-17
+specs:
+  - docs/specs/session-history.md
+  - docs/specs/domain-glossary.md
+adrs: []
+spec_commit: ad16248
+entry_points:
+  - lib/main.dart
+---
+
+# TASK-0003: Session history views (calendar + list)
+
+## Context / Description
+
+Implements the third core capability: viewing past sessions. Explicitly
+minimal for now (lower priority than plan management and session tracking);
+trend analysis will build on this later. Behavior is specified in
+`docs/specs/session-history.md`.
+
+## Scope & Acceptance Criteria
+
+- [ ] Calendar view marking days on which sessions occurred.
+- [ ] Selecting a calendar day navigates to that day's sessions (day-level navigation, not directly to a single session).
+- [ ] List view showing sessions chronologically with date, source plan name, performed exercises in performed order (including session reordering), and total time.
+- [ ] Session detail view: date, source plan, performed exercises with sets, total time.
+- [ ] History renders from session snapshots (unaffected by plan edits/deletion).
+- [ ] Widget tests for calendar day marking and navigation to a day's sessions.
+
+## Notes / Resolution
+
+- Depends on TASK-0004 (persistence); benefits from TASK-0002 producing real
+  sessions but can be developed against seeded test data.
+- History is read-only for now per the spec.
