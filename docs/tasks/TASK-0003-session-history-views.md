@@ -8,7 +8,7 @@ specs:
   - docs/specs/session-history.md
   - docs/specs/domain-glossary.md
 adrs: []
-spec_commit: ad16248
+spec_commit: 9af35da
 entry_points:
   - lib/main.dart
 ---
@@ -24,15 +24,17 @@ trend analysis will build on this later. Behavior is specified in
 
 ## Scope & Acceptance Criteria
 
-- [ ] Calendar view marking days on which sessions occurred.
+- [ ] Calendar view marking days on which sessions occurred (including days with running sessions).
 - [ ] Selecting a calendar day navigates to that day's sessions (day-level navigation, not directly to a single session).
 - [ ] List view showing sessions chronologically with date, source plan name, performed exercises in performed order (including session reordering), and total time.
 - [ ] Session detail view: date, source plan, performed exercises with sets, total time.
+- [ ] Running sessions visible in history (marked as in progress) with actions to continue (resume) or end them (end records not-done work as skipped, plan untouched).
 - [ ] History renders from session snapshots (unaffected by plan edits/deletion).
-- [ ] Widget tests for calendar day marking and navigation to a day's sessions.
+- [ ] Widget tests for calendar day marking, navigation to a day's sessions, and running-session continue/end actions.
 
 ## Notes / Resolution
 
 - Depends on TASK-0004 (persistence); benefits from TASK-0002 producing real
   sessions but can be developed against seeded test data.
-- History is read-only for now per the spec.
+- History is read-only for completed/ended sessions per the spec; running
+  sessions can be continued or ended from here.

@@ -8,8 +8,9 @@ specs:
   - docs/specs/workout-session.md
   - docs/specs/workout-plans.md
   - docs/specs/domain-glossary.md
+  - docs/specs/session-history.md
 adrs: []
-spec_commit: ad16248
+spec_commit: 9af35da
 entry_points:
   - lib/main.dart
 ---
@@ -36,15 +37,18 @@ locked (native foreground service, not a Dart-side timer).
 - [ ] Skip individual sets (marked as not done).
 - [ ] Add sets to an exercise during the session.
 - [ ] Total elapsed session time tracked and visible throughout the workout.
-- [ ] Save at the end: record the session in history and update the source plan with performed exercises only (plan order unchanged; not-done exercises untouched; added sets persisted).
-- [ ] Discard path: ending without saving does not record the session.
-- [ ] Unit tests for save-back rules (performed-only updates, order preservation) and session snapshotting.
+- [ ] Continuous persistence: session state saved to the DB as the workout progresses; a running session survives app restarts and is offered again on reopen.
+- [ ] Complete & save: mark session completed, record it in history, and update the source plan with performed exercises only (plan order unchanged; not-done exercises untouched; added sets persisted).
+- [ ] End without completing: mark session ended, record all not-done exercises/sets as skipped, and do not update the plan.
+- [ ] Resume: a running session can be continued from history (navigation/resumption flow).
+- [ ] Unit tests for save-back rules (performed-only updates, order preservation), session snapshotting, and end-with-skipped behavior.
 
 ## Notes / Resolution
 
 - Depends on TASK-0004 (persistence) and TASK-0001 (entry point from plan screen).
 - Native foreground service + sound likely needs its own ADR (plugin/bridge
   choice); create it via `manage-adr` when implementation starts.
-- Open questions from the spec (abandoned sessions, skipped sets on save) are
-  recorded in `docs/specs/workout-session.md` and can be resolved during this
-  task.
+- Former spec open questions are resolved: sessions are always persisted
+  (running sessions are valid DB records, continuable from history, or ended
+  with not-done work recorded as skipped), and skipped sets are kept in the
+  plan on save.

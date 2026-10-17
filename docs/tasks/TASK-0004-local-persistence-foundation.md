@@ -10,7 +10,7 @@ specs:
   - docs/specs/workout-session.md
   - docs/specs/session-history.md
 adrs: []
-spec_commit: ad16248
+spec_commit: 9af35da
 entry_points:
   - lib/main.dart
 ---
@@ -31,6 +31,7 @@ ADR before implementation.
 - [ ] Storage layer added to the app (repositories/datasources) for plans, planned exercises, sessions, and performed exercises.
 - [ ] Soft-delete convention from `docs/specs/domain-glossary.md` implemented as the default delete behavior (deleted records remain in the DB, marked deleted).
 - [ ] Sessions stored as self-contained snapshots (plan name + performed exercises), independent of later plan edits/deletion.
+- [ ] Schema supports session lifecycle statuses (running / completed / ended) and continuous persistence of in-progress sessions (a running session is a valid DB record that survives app restarts).
 - [ ] Schema supports the behaviors in the referenced specs: plan ordering, exercise ordering within plans, set-level data (reps/time/weight), skipped/added sets, session total time.
 - [ ] Unit tests covering basic CRUD and soft-delete behavior.
 

@@ -8,7 +8,7 @@ specs:
   - docs/specs/workout-plans.md
   - docs/specs/domain-glossary.md
 adrs: []
-spec_commit: ad16248
+spec_commit: 9af35da
 entry_points:
   - lib/main.dart
 ---
