@@ -1,0 +1,56 @@
+---
+title: Domain Glossary & General Rules
+status: draft
+updated: 2026-10-17
+related_adrs: []
+---
+
+# Domain Glossary & General Rules
+
+## Overview
+
+Standardized domain language used across all specs, tasks, ADRs, and code in
+anaboliq. Keeping terminology consistent prevents ambiguity between "what the
+user plans" and "what the user actually did". This spec also records general
+domain-wide rules that individual feature specs rely on.
+
+## Code Entry Points
+
+- _Not yet implemented._
+
+## Glossary
+
+- **Workout plan (plan)** — A named, ordered collection of planned exercises.
+  Plans are "loose": each plan is a standalone routine; there is no grouping of
+  plans into days, splits, or programs (may be added later).
+- **Planned exercise** — A single entry within a plan: an exercise with its
+  planned configuration (number of sets, reps or duration, weight, etc.) and a
+  position in the plan's exercise order.
+- **Set** — A single unit of work within an exercise. A set is either
+  **reps-based** (count of repetitions, optionally with weight) or
+  **time-based** (a duration to be performed).
+- **Time-based exercise** — An exercise whose sets are defined by duration; the
+  app counts down the remaining time and signals when the time is up.
+- **Session (workout session)** — One instance of executing a plan (or a
+  modified subset of it). A session records when it happened, which plan it was
+  based on, which exercises were performed (including any reordering or edits),
+  and its total time.
+- **Performed exercise** — An exercise as actually executed within a session,
+  including deviations from the plan (different reps, skipped or added sets,
+  changed order).
+- **Session snapshot** — The self-contained copy of plan/exercise data a session
+  keeps, so that later edits to (or deletion of) the plan never alter recorded
+  history.
+
+## General Domain Rules
+
+- **Soft delete by default.** User-facing delete actions mark records as
+  deleted in the local database instead of physically removing them. This is a
+  default, not an absolute rule; exceptions must be justified in the relevant
+  spec or ADR.
+- **Sessions are self-contained.** Deleting or editing a plan never changes
+  past sessions; sessions always display from their own snapshot.
+- **Session changes stay local until saved.** Anything the user changes during
+  a session affects only that session. The source plan is updated only by an
+  explicit save action at the end of the workout (see
+  [workout-session.md](workout-session.md)).

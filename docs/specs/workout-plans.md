@@ -1,0 +1,65 @@
+---
+title: Workout Plans (Create & Edit)
+status: draft
+updated: 2026-10-17
+related_adrs: []
+---
+
+# Workout Plans
+
+## Overview
+
+Users create and maintain workout plans that sessions are based on. Plans are
+"loose" for now: each plan is a standalone, ordered list of exercises, with no
+grouping into days or programs. This screen is also the entry point for
+starting a session (see [workout-session.md](workout-session.md)).
+
+## Code Entry Points
+
+- _Not yet implemented._
+
+## User Flows & Behavior
+
+### Browsing plans
+
+- The plan screen shows the user's plans as a horizontally scrollable carousel
+  positioned near the top of the screen — below the app bar, above the exercise
+  list (not at the very top of the screen).
+- Scrolling/swiping the carousel left or right brings the previous or next plan
+  into view; the exercise list below always shows the currently selected plan.
+- The selected plan's exercises are listed below the carousel and scroll
+  vertically.
+- A workout session can be started from this screen for the selected plan.
+
+### Creating & editing plans
+
+- The user can create a new plan. A new plan starts empty; exercises are added
+  afterwards.
+- The user can rename a plan.
+- The user can reorder plans. Reordering is an explicit action (e.g. via a
+  dedicated edit/reorder mode), not free drag-and-drop, so plans cannot be
+  reordered accidentally.
+- The user can delete a plan. Deletion requires confirmation. Deletion is soft
+  (see [domain-glossary.md](domain-glossary.md)).
+
+### Managing exercises within a plan
+
+- The plan's exercises are listed in order.
+- The user can add an exercise via a button at the bottom of the exercise list.
+- The user can edit an exercise: number of sets, reps or duration, weight, and
+  similar per-exercise configuration.
+- The user can delete an exercise; deletion requires confirmation and is soft.
+- The user can reorder exercises via an explicit reorder mode toggled by a
+  button; drag-to-reorder is only active inside that mode to avoid accidental
+  changes.
+
+## Domain Rules & Constraints
+
+- A plan's name is required and must be non-empty. Duplicate plan names are
+  allowed for now.
+- A plan may contain zero exercises; an empty plan is valid.
+- Deleting a plan does not delete or alter past sessions (sessions are
+  self-contained snapshots).
+- Starting a session snapshots the plan; later edits to the plan never affect
+  running or past sessions.
+- Soft delete applies to plans and planned exercises.

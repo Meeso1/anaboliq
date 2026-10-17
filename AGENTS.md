@@ -42,6 +42,7 @@ This project uses Spec-Driven Development, Architecture Decision Records (ADRs),
 - **Before making any code changes** (features, bug fixes, refactors, chores), you **must** automatically load and follow the `dev-workflow` skill (`.agents/skills/dev-workflow/SKILL.md`) without waiting for the user to invoke it manually.
 - **After completing code changes**, you **must** execute the `review-and-introspect` skill (`.agents/skills/review-and-introspect/SKILL.md`) to perform immediate code cleanup and log any emergent structural friction as `tech-debt` tasks.
 - Use `manage-spec`, `manage-adr`, and `manage-task` whenever creating or updating specs, ADRs, or task files.
+- **Spec commit referencing:** tasks record the git commit hash of the docs they were written against (`spec_commit:` in task frontmatter — single value, refreshed on each task edit). Commit spec/ADR changes first, then create/update tasks with that hash. Tasks reference specs instead of duplicating them.
 - **Command Allowlist & Unsandboxed Operations (`unsandboxed_ops`):**
   - Project-scoped tool permissions live in `.zed/settings.json`.
   - Operations that cannot run inside Zed's Bubblewrap (`bwrap`) sandbox (such as local Git mutations: `git_add`, `git_commit`, `git_branch`, `git_restore`) are exposed as structured MCP tools via the isolated `uv` project in `.agents/unsandboxed_ops/` (`mcp:unsandboxed_ops:*`). Always prefer these MCP tools over requesting `unsandboxed: true` in `terminal`.

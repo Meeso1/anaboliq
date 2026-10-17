@@ -27,6 +27,7 @@ specs:
   - docs/specs/<example>.md
 adrs:
   - docs/adr/<NNNN-example>.md
+spec_commit: <full git commit hash>
 entry_points:
   - lib/path/to/file.dart
 ---
@@ -49,6 +50,27 @@ Optional implementation notes, links to follow-up tasks, or resolution summary.
 - **`status`**: `open` | `in-progress` | `done` | `cancelled`
 - **`type`**: `requirement` | `feature` | `bug` | `tech-debt` | `chore`
 - **`priority`**: `high` | `medium` | `low`
+
+## Spec Commit Referencing
+
+Because specs in `docs/specs/` (and ADRs) may be edited later, every task must
+record **which commit of the docs it was written against**:
+
+- The frontmatter field `spec_commit:` holds a **single** full git commit hash.
+- Set/refresh it **every time the task is created or materially edited** (scope,
+  acceptance criteria, spec references), pointing at the commit that contains
+  the current state of the referenced specs/ADRs.
+- This means the value is effectively "one per edit of the task": the latest
+  value always reflects the docs state the task was last validated against;
+  previous values remain recoverable from the task file's git history.
+- Prerequisite: **commit spec/ADR changes first**, then create or update the
+  task with that commit's hash. Never reference a hash that doesn't contain the
+  spec state the task describes.
+- Tasks must **reference specs instead of duplicating them**: the task file
+  carries scope, acceptance criteria, and links (`specs:`, `adrs:`), while the
+  behavioral detail lives in the specs.
+- When a spec changes in a way that could affect an existing open task, review
+  the task and refresh its `spec_commit:` (updating the task if needed).
 
 ## Querying Tasks with `grep`
 

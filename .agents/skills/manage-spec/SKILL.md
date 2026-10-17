@@ -49,3 +49,5 @@ High-level summary of what this part of the app does and the user problem it sol
 
 - When a feature's behavior changes, update the existing spec in place so `docs/specs/` always reflects the **current baseline** of how the app works.
 - Update the `updated:` date and `Code Entry Points` whenever relevant files or classes change.
+- **Commit spec changes before tasks reference them.** Tasks record the git commit hash of the docs they were written against (`spec_commit:` — see the `manage-task` skill), so spec edits must be committed first, and any open tasks referencing the changed spec should then be reviewed and their `spec_commit:` refreshed.
+- Keep domain terminology consistent with `docs/specs/domain-glossary.md`; do not introduce synonymous terms (e.g. "workout" vs "session") in specs.

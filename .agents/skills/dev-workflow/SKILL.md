@@ -18,7 +18,10 @@ Before writing or editing any code:
    - Check `docs/specs/` for behavioral specifications covering the domain or screen being modified.
    - Check `docs/adr/` for architectural decisions governing the technology, patterns, or boundaries involved.
    - Follow the `entry_points` listed in those specs and ADRs to locate the relevant source files quickly.
-3. **Clarify Missing Baseline:**
+3. **Respect Spec Commit Referencing:**
+   - When creating or materially editing a task, first ensure the referenced specs/ADRs are committed, then set the task's `spec_commit:` frontmatter field to that commit's full hash (see the `manage-task` skill).
+   - Tasks reference specs; do not duplicate behavioral detail from specs inside task files.
+4. **Clarify Missing Baseline:**
    - If the request introduces a major new architectural decision (e.g., choosing a package, defining a native bridge protocol) or a new user-facing feature without a spec, propose creating/updating the ADR (`manage-adr`) or spec (`manage-spec`) first or alongside the implementation.
 
 ## 2. Implementation Standards
@@ -37,6 +40,7 @@ After completing the code changes:
    - Load and execute the `review-and-introspect` skill before concluding the task.
 3. **Update Task Status:**
    - If this work corresponds to a task in `docs/tasks/`, update its `query:` status to `status:done` (and update the `updated:` date).
+   - If specs/ADRs were changed as part of this work, commit those doc changes first, then refresh the task's `spec_commit:` to the new docs commit.
 4. **Update Terminal Allowlist / `unsandboxed_ops` (If Needed):**
    - For local Git mutations (`git_add`, `git_commit`, `git_branch`, `git_restore`), use the `unsandboxed_ops` MCP tools (`mcp:unsandboxed_ops:*`) rather than `terminal` with `unsandboxed: true`.
    - If any terminal command executed as part of the workflow required manual user confirmation because it was not yet covered by `.zed/settings.json` (`agent.tool_permissions.tools.terminal.always_allow`), edit `.zed/settings.json` to add a scoped regex pattern for it (or add a structured tool to `.agents/unsandboxed_ops/server.py` if it cannot run inside the OS sandbox). Never allow `git push` or destructive commands.
