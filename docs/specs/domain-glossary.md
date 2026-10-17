@@ -38,6 +38,13 @@ domain-wide rules that individual feature specs rely on.
 - **Performed exercise** — An exercise as actually executed within a session,
   including deviations from the plan (different reps, skipped or added sets,
   changed order).
+- **Session status** — Lifecycle state of a session:
+  - **Running** — In progress; state is persisted continuously and survives
+    app restarts.
+  - **Completed** — Finished normally and saved; performed exercises were
+    written back to the plan.
+  - **Ended** — Finished early without completing; not-done exercises/sets are
+    recorded as skipped, and the plan is not updated.
 - **Session snapshot** — The self-contained copy of plan/exercise data a session
   keeps, so that later edits to (or deletion of) the plan never alter recorded
   history.
@@ -50,7 +57,11 @@ domain-wide rules that individual feature specs rely on.
   spec or ADR.
 - **Sessions are self-contained.** Deleting or editing a plan never changes
   past sessions; sessions always display from their own snapshot.
+- **Session state is always persisted.** A session — including a running one —
+  is a valid database record at all times; there is no discard path that loses
+  session data. Running sessions appear in history and can be continued or
+  ended (see [workout-session.md](workout-session.md)).
 - **Session changes stay local until saved.** Anything the user changes during
   a session affects only that session. The source plan is updated only by an
-  explicit save action at the end of the workout (see
+  explicit save when the workout is completed (see
   [workout-session.md](workout-session.md)).

@@ -11,9 +11,11 @@ related_adrs: []
 
 The user tracks a workout in progress based on a plan. The session is a
 copy-on-start snapshot of the plan that the user can adjust freely (order,
-exercises, sets, actual reps/weight) without affecting the plan. When the
-workout is done, the user can save the session, which records it in history and
-writes the performed exercises back to the plan.
+exercises, sets, actual reps/weight) without affecting the plan. Session state
+is persisted continuously — a running session is a valid database record that
+survives app restarts. When the workout is done, the user can complete the
+session, which writes the performed exercises back to the plan; alternatively,
+the session can be ended early, recording not-done work as skipped.
 
 ## Code Entry Points
 
@@ -53,9 +55,21 @@ writes the performed exercises back to the plan.
 - Sets can be added to an exercise during the session.
 - Total elapsed session time is tracked and visible during the whole workout.
 
+### Session persistence
+
+- Session state is saved to the database continuously as the workout
+  progresses; a running session is a valid database state, not an
+  in-memory-only thing.
+- A running session survives app restarts and crashes: reopening the app offers
+  the running session again.
+- A running session is visible in history (see
+  [session-history.md](session-history.md)) and can be continued (resumed) or
+  ended from there.
+
 ### Completing & saving
 
-- When the workout is complete, the user can save the session.
+- When the workout is complete, the user saves the session, marking it
+  **completed**.
 - Saving records the session in history and updates the source plan with the
   exercises that were performed:
   - Performed values (actual reps, weight, sets) are written over the planned
@@ -63,8 +77,14 @@ writes the performed exercises back to the plan.
   - Sets added during the session are persisted to the plan's exercise.
   - The plan's exercise order is not changed by saving.
   - Exercises that were not done are not updated in the plan.
-- If the user ends the app flow without saving, the session is discarded and is
-  not recorded in history (open question — see below).
+
+### Ending a session without completing
+
+- The user can end a running session at any point instead of completing it,
+  marking it **ended**.
+- Ending records the session in history with all not-done exercises/sets
+  marked as skipped.
+- Ending does not update the plan (not-done exercises are not written back).
 
 ## Domain Rules & Constraints
 
@@ -74,13 +94,9 @@ writes the performed exercises back to the plan.
 - Saving updates only exercises that were performed; skipped sets remain in the
   plan unchanged (only performed values are written).
 - Total session time is elapsed wall-clock time from session start until the
-  session is saved/finished.
+  session is completed or ended.
 - Timer end-signals and the persistent notification must work in the
   background and with the screen locked (native foreground service).
-
-## Open Questions
-
-- Should abandoned/unsaved sessions be kept anywhere (e.g. as incomplete
-  sessions in history), or is discarding them acceptable?
-- Should skipped sets eventually be removed from the plan on save instead of
-  being kept?
+- Session state is always persisted; there is no path that discards session
+  data. Ending a session marks not-done exercises/sets as skipped and does not
+  update the plan.

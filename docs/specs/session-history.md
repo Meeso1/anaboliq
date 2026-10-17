@@ -11,8 +11,9 @@ related_adrs: []
 
 The user can view past workout sessions: which sessions were done, based on
 which plan, when, which exercises were performed (including any changed order),
-and total time. This is intentionally minimal for now; trend analysis and
-progress tracking will build on it later.
+and total time. Running sessions are also visible here and can be continued or
+ended. This is intentionally minimal for now; trend analysis and progress
+tracking will build on it later.
 
 ## Code Entry Points
 
@@ -42,9 +43,21 @@ progress tracking will build on it later.
 - Selecting a session (from either view) shows its details: date, source plan,
   performed exercises with their sets, and total time.
 
+### Running sessions
+
+- Running sessions appear in history (marked as in progress), including in the
+  calendar view for the day they were started.
+- From history, the user can continue (resume) a running session, returning to
+  the in-workout flow.
+- From history, the user can also end a running session: all not-done
+  exercises/sets are recorded as skipped, and the plan is not updated (see
+  [workout-session.md](workout-session.md)).
+
 ## Domain Rules & Constraints
 
 - Sessions are rendered from their own snapshot; history is unaffected by later
   plan edits or plan deletion.
-- History is read-only for now: no editing or deleting of past sessions (may be
-  revisited later).
+- History includes sessions in every status: running, completed, and ended.
+- History is read-only for completed and ended sessions: no editing or deleting
+  of past sessions (may be revisited later). Running sessions are the exception
+  — they can be continued or ended.
