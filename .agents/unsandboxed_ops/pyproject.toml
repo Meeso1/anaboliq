@@ -1,0 +1,6 @@
+[project]
+name = "unsandboxed-ops"
+version = "0.1.0"
+description = "Project-scoped MCP server for pre-defined unsandboxed operations in anaboliq"
+requires-python = ">=3.12"
+dependencies = []

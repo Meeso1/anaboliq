@@ -50,3 +50,7 @@ app.*.map.json
 # Local configuration/secrets (e.g. future sync backend credentials)
 .env
 .env.*
+
+# Python / uv virtual environments
+.venv/
+__pycache__/

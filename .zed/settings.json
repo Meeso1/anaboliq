@@ -1,4 +1,16 @@
 {
+  "context_servers": {
+    "unsandboxed_ops": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "/home/jknyspel/Documents/Code/anaboliq/.agents/unsandboxed_ops",
+        "python",
+        "/home/jknyspel/Documents/Code/anaboliq/.agents/unsandboxed_ops/server.py"
+      ]
+    }
+  },
   "agent": {
     "tool_permissions": {
       "default": "allow",
@@ -7,39 +19,81 @@
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "write_file": {
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "create_directory": {
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "delete_path": {
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "move_path": {
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "copy_path": {
           "default": "allow",
           "always_deny": [
             { "pattern": "(^|/)\\.git(/|$)" }
+          ],
+          "always_confirm": [
+            { "pattern": "(^|/)\\.zed(/|$)" },
+            { "pattern": "(^|/)\\.agents/unsandboxed_ops(/|$)" },
+            { "pattern": "unsandboxed_ops" }
           ]
         },
         "skill": {
+          "default": "allow"
+        },
+        "mcp:unsandboxed_ops:git_add": {
+          "default": "allow"
+        },
+        "mcp:unsandboxed_ops:git_commit": {
+          "default": "allow"
+        },
+        "mcp:unsandboxed_ops:git_branch": {
+          "default": "allow"
+        },
+        "mcp:unsandboxed_ops:git_restore": {
           "default": "allow"
         },
         "terminal": {
@@ -48,9 +102,13 @@
             { "pattern": "\\bgit\\b.*\\bpush\\b" },
             { "pattern": "\\bgit\\s+remote\\s+(remove|rm|rename|set-url)\\b" }
           ],
+          "always_confirm": [
+            { "pattern": "\\.zed" },
+            { "pattern": "unsandboxed_ops" }
+          ],
           "always_allow": [
             {
-              "pattern": "^(GIT_EDITOR=true\\s+)?git\\s+(--no-pager\\s+|--no-optional-locks\\s+)*(status|log|diff|show|branch|tag|stash|rev-parse|ls-files|blame|shortlog|describe|reflog|fetch|add|commit|checkout|switch|restore|merge|rebase|cherry-pick|rm|mv|reset)\\b"
+              "pattern": "^git\\s+(--no-pager\\s+|--no-optional-locks\\s+)*(status|log|diff|show|branch|tag|stash|rev-parse|ls-files|blame|shortlog|describe|reflog)\\b"
             },
             {
               "pattern": "^flutter\\s+(analyze|test|pub|build|doctor)\\b"

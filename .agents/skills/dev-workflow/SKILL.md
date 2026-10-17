@@ -37,5 +37,6 @@ After completing the code changes:
    - Load and execute the `review-and-introspect` skill before concluding the task.
 3. **Update Task Status:**
    - If this work corresponds to a task in `docs/tasks/`, update its `query:` status to `status:done` (and update the `updated:` date).
-4. **Update Terminal Allowlist (If Needed):**
-   - If any terminal command executed as part of the workflow required manual user confirmation because it was not yet covered by `.zed/settings.json` (`agent.tool_permissions.tools.terminal.always_allow`), edit `.zed/settings.json` to add a scoped regex pattern for it (excluding `git push` or destructive commands).
+4. **Update Terminal Allowlist / `unsandboxed_ops` (If Needed):**
+   - For local Git mutations (`git_add`, `git_commit`, `git_branch`, `git_restore`), use the `unsandboxed_ops` MCP tools (`mcp:unsandboxed_ops:*`) rather than `terminal` with `unsandboxed: true`.
+   - If any terminal command executed as part of the workflow required manual user confirmation because it was not yet covered by `.zed/settings.json` (`agent.tool_permissions.tools.terminal.always_allow`), edit `.zed/settings.json` to add a scoped regex pattern for it (or add a structured tool to `.agents/unsandboxed_ops/server.py` if it cannot run inside the OS sandbox). Never allow `git push` or destructive commands.
