@@ -14,7 +14,8 @@ adrs:
   - docs/adr/0002-data-model-and-snapshots.md
   - docs/adr/0003-native-foreground-service-timer.md
   - docs/adr/0004-state-management-riverpod.md
-spec_commit: cff2809f36c9641ec62c442dbe6798a14c40d301
+  - docs/adr/0005-navigation-shell.md
+spec_commit: 80136f037c7687c1032f57caa0927cd79426ae61
 entry_points:
   - lib/main.dart
 ---
