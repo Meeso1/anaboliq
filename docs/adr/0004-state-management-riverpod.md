@@ -1,0 +1,73 @@
+---
+id: ADR-0004
+title: State management & app architecture (Riverpod 3.x, feature folders, strict UI/business-logic layering)
+date: 2026-11-06
+status: accepted
+---
+
+# ADR-0004: State management & app architecture (Riverpod 3.x)
+
+## Context
+
+- No state management is chosen yet — `lib/main.dart` is still the Flutter
+  counter template.
+- Requirements: reactive UI bound to drift `watch()` streams (ADR-0001); a
+  running-session state machine incl. the native timer channel (TASK-0002,
+  ADR-0003); unit/widget tests must run on the Linux VM without a device;
+  production-grade code despite the vibe-coded workflow (dev-workflow skill).
+- Explicit requirement: **business logic must not be coupled to UI widgets** —
+  the chosen setup must enforce that layering, not just allow it.
+
+## Decision
+
+**Riverpod 3.x with code generation** (`riverpod` + `riverpod_annotation`,
+dev: `riverpod_generator` + `build_runner` — build_runner is already required
+for drift, so codegen adds no new tooling). Compile-safe providers, built-in
+`AsyncValue` for async state, no `BuildContext` needed to read state, and
+provider overrides make tests trivial on the VM.
+
+Feature-first folder layout:
+
+```
+lib/
+  main.dart     — bootstrap + ProviderScope
+  app.dart      — MaterialApp + router (navigation shell, ADR-0005)
+  data/         — drift database, tables/, repositories/   (TASK-0004)
+  services/     — platform-channel wrappers (timer service, ADR-0003), permissions
+  features/
+    plans/      — plan screen, providers, widgets            (TASK-0001)
+    exercises/  — exercise library & picker                  (TASK-0005)
+    session/    — in-workout flow, session notifier          (TASK-0002)
+    history/    — calendar/list/detail views                 (TASK-0003)
+```
+
+**Layering rule (the decoupling requirement):** UI widgets are dumb — they
+render state and forward user intents to notifiers; all business logic and all
+database access live in repositories (`lib/data/`) and providers/notifiers
+(`lib/features/`), never inside widgets. Providers depend on repositories and
+services, never on widgets or `BuildContext`. Native bridges (e.g. the timer
+channel from ADR-0003) sit in `lib/services/` behind plain Dart interfaces, so
+feature code never touches platform channels directly.
+
+## Alternatives Considered
+
+- **Bloc 9.x / Cubit** — explicit event→state, auditable, but heavy ceremony;
+  best for large enterprise teams, not a solo project. Rejected.
+- **Provider 6.x** — legacy; not recommended for new projects in 2026. Rejected.
+- **GetX / plain `setState`** — poor testability and exactly the UI-coupling
+  risk the team wants to avoid. Rejected.
+
+## Consequences & Tradeoffs
+
+- Riverpod 3.x is codegen-first: provider changes need `dart run build_runner
+  build/watch` (same step as drift schema changes).
+- Slight learning curve for the 3.x annotation API.
+- Tests: override providers with fakes; widget tests need no device (Linux VM).
+- The layering rule is a convention enforced by review + folder structure, not by
+  the framework — drift repositories and service interfaces are the only
+  places allowed to touch the DB / platform channels.
+
+## Code Entry Points
+
+- _Pending implementation_ — planned: `lib/main.dart`, `lib/app.dart`,
+  `lib/data/`, `lib/services/`, `lib/features/` (TASK-0004 and up).
