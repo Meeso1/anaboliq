@@ -5,7 +5,7 @@ commands that require running outside Zed's Bubblewrap (`bwrap`) sandbox
 (such as local Git index/ref mutations).
 
 SECURITY NOTE:
-- Lives inside `.agents/unsandboxed_ops/` and is protected by `always_confirm`
+- Lives inside `.agents/tools/unsandboxed_ops/` and is protected by `always_confirm`
   rules in `.zed/settings.json` so the agent cannot modify any file in this
   folder without explicit user approval.
 - Executed in an isolated `uv` environment (`uv run --project ...`).
@@ -22,7 +22,19 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+def _find_repo_root(start_path: Path) -> Path:
+    """Walk up from start_path until we find a directory containing .git."""
+    current = start_path.resolve()
+    for parent in [current] + list(current.parents):
+        if (parent / ".git").is_dir():
+            return parent
+    raise RuntimeError(
+        f"Could not find repository root (no .git directory found) starting from {start_path}"
+    )
+
+
+REPO_ROOT = _find_repo_root(Path(__file__))
 
 ToolHandler = Callable[[dict[str, Any]], str]
 TOOLS: dict[str, dict[str, Any]] = {}
