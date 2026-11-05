@@ -3,14 +3,15 @@ id: TASK-0004
 title: Local persistence foundation (SQLite storage layer)
 query: status:open type:chore priority:high
 created: 2026-10-17
-updated: 2026-10-17
+updated: 2026-11-05
 specs:
   - docs/specs/domain-glossary.md
   - docs/specs/workout-plans.md
   - docs/specs/workout-session.md
   - docs/specs/session-history.md
-adrs: []
-spec_commit: 9af35da
+adrs:
+  - docs/adr/0001-sqlite-persistence-drift.md
+spec_commit: 08b79014f119244886bd11e834bf65f9db59402f
 entry_points:
   - lib/main.dart
 ---
@@ -21,13 +22,12 @@ entry_points:
 
 All three core feature areas (plan management, session tracking, session
 history) depend on local persistent storage, which does not exist yet. The app
-is local-first; SQLite is the agreed storage technology, but the exact package
-choice (e.g. `drift` vs `sqflite`) is still open and must be documented in an
-ADR before implementation.
+is local-first; SQLite is the agreed storage technology, and the package choice
+is now decided: **drift** (see ADR-0001).
 
 ## Scope & Acceptance Criteria
 
-- [ ] ADR created for the SQLite package choice (see `manage-adr` skill), including rationale and tradeoffs.
+- [x] ADR created for the SQLite package choice (ADR-0001), including rationale and tradeoffs.
 - [ ] Storage layer added to the app (repositories/datasources) for plans, planned exercises, sessions, and performed exercises.
 - [ ] Soft-delete convention from `docs/specs/domain-glossary.md` implemented as the default delete behavior (deleted records remain in the DB, marked deleted).
 - [ ] Sessions stored as self-contained snapshots (plan name + performed exercises), independent of later plan edits/deletion.

@@ -3,14 +3,15 @@ id: TASK-0002
 title: Workout session tracking (in-workout flow)
 query: status:open type:feature priority:high
 created: 2026-10-17
-updated: 2026-10-17
+updated: 2026-11-05
 specs:
   - docs/specs/workout-session.md
   - docs/specs/workout-plans.md
   - docs/specs/domain-glossary.md
   - docs/specs/session-history.md
-adrs: []
-spec_commit: 9af35da
+adrs:
+  - docs/adr/0001-sqlite-persistence-drift.md
+spec_commit: 08b79014f119244886bd11e834bf65f9db59402f
 entry_points:
   - lib/main.dart
 ---

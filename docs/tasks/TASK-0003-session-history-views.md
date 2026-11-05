@@ -3,12 +3,13 @@ id: TASK-0003
 title: Session history views (calendar + list)
 query: status:open type:feature priority:medium
 created: 2026-10-17
-updated: 2026-10-17
+updated: 2026-11-05
 specs:
   - docs/specs/session-history.md
   - docs/specs/domain-glossary.md
-adrs: []
-spec_commit: 9af35da
+adrs:
+  - docs/adr/0001-sqlite-persistence-drift.md
+spec_commit: 08b79014f119244886bd11e834bf65f9db59402f
 entry_points:
   - lib/main.dart
 ---
