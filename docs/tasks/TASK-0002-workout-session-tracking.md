@@ -3,7 +3,7 @@ id: TASK-0002
 title: Workout session tracking (in-workout flow)
 query: status:open type:feature priority:high
 created: 2026-10-17
-updated: 2026-11-05
+updated: 2026-11-06
 specs:
   - docs/specs/workout-session.md
   - docs/specs/workout-plans.md
@@ -12,7 +12,8 @@ specs:
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
-spec_commit: 858efb5d9e04a35f12470df46ab9e31456f00337
+  - docs/adr/0003-native-foreground-service-timer.md
+spec_commit: 6d4311ce2e1f2077a3f849d25414c817c3a0c095
 entry_points:
   - lib/main.dart
 ---
@@ -48,8 +49,10 @@ locked (native foreground service, not a Dart-side timer).
 ## Notes / Resolution
 
 - Depends on TASK-0004 (persistence) and TASK-0001 (entry point from plan screen).
-- Native foreground service + sound likely needs its own ADR (plugin/bridge
-  choice); create it via `manage-adr` when implementation starts.
+- Native foreground service + end-of-timer signal: decided in ADR-0003 —
+  custom Kotlin foreground service, no AlarmManager dependency; the end signal
+  is a normal-importance alert on top of persisted start/end timestamps (silent
+  device ⇒ no sound, accepted).
 - Former spec open questions are resolved: sessions are always persisted
   (running sessions are valid DB records, continuable from history, or ended
   with not-done work recorded as skipped), and skipped sets are kept in the

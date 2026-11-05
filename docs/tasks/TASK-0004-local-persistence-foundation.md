@@ -3,7 +3,7 @@ id: TASK-0004
 title: Local persistence foundation (SQLite storage layer)
 query: status:open type:chore priority:high
 created: 2026-10-17
-updated: 2026-11-05
+updated: 2026-11-06
 specs:
   - docs/specs/domain-glossary.md
   - docs/specs/workout-plans.md
@@ -12,7 +12,7 @@ specs:
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
-spec_commit: 858efb5d9e04a35f12470df46ab9e31456f00337
+spec_commit: 6d4311ce2e1f2077a3f849d25414c817c3a0c095
 entry_points:
   - lib/main.dart
 ---
