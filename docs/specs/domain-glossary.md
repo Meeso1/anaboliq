@@ -1,8 +1,9 @@
 ---
 title: Domain Glossary & General Rules
 status: draft
-updated: 2026-10-17
-related_adrs: []
+updated: 2026-11-05
+related_adrs:
+  - docs/adr/0001-sqlite-persistence-drift.md
 ---
 
 # Domain Glossary & General Rules
