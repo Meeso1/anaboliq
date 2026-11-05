@@ -4,6 +4,7 @@ status: draft
 updated: 2026-11-05
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
+  - docs/adr/0002-data-model-and-snapshots.md
 ---
 
 # Workout Plans
@@ -46,7 +47,11 @@ starting a session (see [workout-session.md](workout-session.md)).
 ### Managing exercises within a plan
 
 - The plan's exercises are listed in order.
-- The user can add an exercise via a button at the bottom of the exercise list.
+- The user can add an exercise via a button at the bottom of the exercise list:
+  they pick a previously defined **exercise** (see
+  [domain-glossary.md](domain-glossary.md)) or create a custom one (name,
+  description, tracking kind, optional metadata such as trained muscle or
+  color), which can then be reused in other plans.
 - The user can edit an exercise: number of sets, reps or duration, weight, and
   similar per-exercise configuration.
 - The user can delete an exercise; deletion requires confirmation and is soft.
@@ -63,4 +68,7 @@ starting a session (see [workout-session.md](workout-session.md)).
   self-contained snapshots).
 - Starting a session snapshots the plan; later edits to the plan never affect
   running or past sessions.
-- Soft delete applies to plans and planned exercises.
+- Soft delete applies to plans, planned exercises, and exercises.
+- Exercises are immutable: they are never edited in place (any change is
+  copy-based), and removing one from the library never affects plans or
+  sessions referencing it.
