@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // ── MCP: unsandboxed Git operations ──
+  // Also serves as the shared uv project for .agents/tools/unsandboxed_ops/ tooling.
+  "mcp": {
+    "servers": {
+      "unsandboxed_ops": {
+        "type": "local",
+        "command": ["uv", "run", "--project", ".agents/tools/unsandboxed_ops", "python", ".agents/tools/unsandboxed_ops/server.py"]
+      }
+    }
+  },
+
+  // ── Permissions: mirrors .zed/settings.json guardrails ──
+  // Base defaults (from OpenCode) already allow everything, so we only need
+  // deny/ask rules here.  Last matching rule wins — these override the base.
+  "permissions": [
+    // ── File operations: deny anything touching .git/ ──
+    { "action": "edit", "resource": ".git/*",  "effect": "deny" },
+    { "action": "edit", "resource": ".git/**", "effect": "deny" },
+
+    // ── File operations: ask before touching protected paths ──
+    { "action": "edit", "resource": ".zed/*",                              "effect": "ask" },
+    { "action": "edit", "resource": ".zed/**",                             "effect": "ask" },
+    // The unsandboxed_ops MCP tool is protected from accidental edits.
+    { "action": "edit", "resource": ".agents/tools/unsandboxed_ops/*",    "effect": "ask" },
+    { "action": "edit", "resource": ".agents/tools/unsandboxed_ops/**",   "effect": "ask" },
+
+    // ── Shell: deny remote-destructive git commands ──
+    { "action": "shell", "resource": "git push *",            "effect": "deny" },
+    { "action": "shell", "resource": "git remote remove *",   "effect": "deny" },
+    { "action": "shell", "resource": "git remote rm *",       "effect": "deny" },
+    { "action": "shell", "resource": "git remote rename *",   "effect": "deny" },
+    { "action": "shell", "resource": "git remote set-url *",  "effect": "deny" },
+
+    // ── Shell: ask for commands touching protected paths ──
+    { "action": "shell", "resource": "*.zed*",                    "effect": "ask" },
+    { "action": "shell", "resource": "*unsandboxed_ops*",         "effect": "ask" },
+
+    // ── Shell: allow the session-history CLI (read-only DB access) ──
+    // Must come AFTER the broader ask so "last match wins".
+    { "action": "shell", "resource": "uv run *python session_cli.py *",  "effect": "allow" }
+  ]
+}

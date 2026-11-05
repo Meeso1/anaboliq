@@ -1,0 +1,6 @@
+[project]
+name = "session-cli"
+version = "0.1.0"
+description = "Query OpenCode session history from the local database"
+requires-python = ">=3.12"
+dependencies = []

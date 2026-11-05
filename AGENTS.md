@@ -43,10 +43,11 @@ This project uses Spec-Driven Development, Architecture Decision Records (ADRs),
 - **After completing code changes**, you **must** execute the `review-and-introspect` skill (`.agents/skills/review-and-introspect/SKILL.md`) to perform immediate code cleanup and log any emergent structural friction as `tech-debt` tasks.
 - Use `manage-spec`, `manage-adr`, and `manage-task` whenever creating or updating specs, ADRs, or task files.
 - **Spec commit referencing:** tasks record the git commit hash of the docs they were written against (`spec_commit:` in task frontmatter — single value, refreshed on each task edit). Commit spec/ADR changes first, then create/update tasks with that hash. Tasks reference specs instead of duplicating them.
+- **Brainstorming vs. implementation mode:** When the conversation is exploratory — "what could we do?", "what are the options?", "let's think through this" — do **not** make any code or documentation changes. Only propose, outline, or discuss ideas in the response. Wait for an explicit commitment ("let's do that", "implement option B", "go ahead") before touching files. This prevents premature changes during design discussions.
 - **Command Allowlist & Unsandboxed Operations (`unsandboxed_ops`):**
-  - Project-scoped tool permissions live in `.zed/settings.json`.
+  - Project-scoped tool permissions live in `opencode.jsonc` (OpenCode) and `.zed/settings.json` (Zed).
   - Operations that cannot run inside Zed's Bubblewrap (`bwrap`) sandbox (such as local Git mutations: `git_add`, `git_commit`, `git_branch`, `git_restore`) are exposed as structured MCP tools via the isolated `uv` project in `.agents/unsandboxed_ops/` (`mcp:unsandboxed_ops:*`). Always prefer these MCP tools over requesting `unsandboxed: true` in `terminal`.
-  - Whenever you encounter a workflow command that is not yet auto-approved (or needs a new structured unsandboxed operation), propose and apply an edit to `.zed/settings.json` (and `.agents/unsandboxed_ops/server.py` if unsandboxed execution is required). Both locations are protected by `always_confirm` rules so Zed will automatically ask the user to approve the change. Never allow `git push` or remote-destructive git commands.
+  - Whenever you encounter a workflow command that is not yet auto-approved (or needs a new structured unsandboxed operation), propose and apply an edit to `opencode.jsonc` or `.zed/settings.json` (and `.agents/unsandboxed_ops/server.py` if unsandboxed execution is required). Both locations are protected by confirmation rules so the editor will ask the user to approve the change. Never allow `git push` or remote-destructive git commands.
 
 ## Status
 
