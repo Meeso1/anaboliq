@@ -11,7 +11,8 @@ specs:
   - docs/specs/session-history.md
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
-spec_commit: 08b79014f119244886bd11e834bf65f9db59402f
+  - docs/adr/0002-data-model-and-snapshots.md
+spec_commit: 858efb5d9e04a35f12470df46ab9e31456f00337
 entry_points:
   - lib/main.dart
 ---
@@ -28,6 +29,7 @@ is now decided: **drift** (see ADR-0001).
 ## Scope & Acceptance Criteria
 
 - [x] ADR created for the SQLite package choice (ADR-0001), including rationale and tradeoffs.
+- [x] Data model & session snapshot strategy decided (ADR-0002): entities (incl. immutable exercises), UUID keys + position ordering, soft delete, snapshot rules.
 - [ ] Storage layer added to the app (repositories/datasources) for plans, planned exercises, sessions, and performed exercises.
 - [ ] Soft-delete convention from `docs/specs/domain-glossary.md` implemented as the default delete behavior (deleted records remain in the DB, marked deleted).
 - [ ] Sessions stored as self-contained snapshots (plan name + performed exercises), independent of later plan edits/deletion.

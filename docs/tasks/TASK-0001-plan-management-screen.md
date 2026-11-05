@@ -9,7 +9,8 @@ specs:
   - docs/specs/domain-glossary.md
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
-spec_commit: 08b79014f119244886bd11e834bf65f9db59402f
+  - docs/adr/0002-data-model-and-snapshots.md
+spec_commit: 858efb5d9e04a35f12470df46ab9e31456f00337
 entry_points:
   - lib/main.dart
 ---
@@ -40,4 +41,5 @@ top of the storage layer from TASK-0004.
 ## Notes / Resolution
 
 - Depends on TASK-0004 (persistence).
+- The add-exercise flow uses the exercise picker/library from TASK-0005.
 - The "start workout" action itself is scoped to TASK-0002.
