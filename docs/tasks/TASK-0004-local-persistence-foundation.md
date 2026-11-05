@@ -12,7 +12,8 @@ specs:
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
-spec_commit: 6d4311ce2e1f2077a3f849d25414c817c3a0c095
+  - docs/adr/0004-state-management-riverpod.md
+spec_commit: cff2809f36c9641ec62c442dbe6798a14c40d301
 entry_points:
   - lib/main.dart
 ---

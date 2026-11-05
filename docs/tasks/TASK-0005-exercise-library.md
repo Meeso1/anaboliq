@@ -3,14 +3,15 @@ id: TASK-0005
 title: Exercise library (custom exercise definitions)
 query: status:open type:feature priority:high
 created: 2026-11-05
-updated: 2026-11-05
+updated: 2026-11-06
 specs:
   - docs/specs/domain-glossary.md
   - docs/specs/workout-plans.md
 adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
-spec_commit: 858efb5d9e04a35f12470df46ab9e31456f00337
+  - docs/adr/0004-state-management-riverpod.md
+spec_commit: cff2809f36c9641ec62c442dbe6798a14c40d301
 entry_points:
   - lib/main.dart
 ---
