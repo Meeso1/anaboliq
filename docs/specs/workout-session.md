@@ -5,6 +5,7 @@ updated: 2026-11-05
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
+  - docs/adr/0003-native-foreground-service-timer.md
 ---
 
 # Workout Session Tracking
@@ -50,6 +51,11 @@ the session can be ended early, recording not-done work as skipped.
     and the session shows a persistent notification while running.
   - Independently of the countdown, the user can finish the exercise earlier
     or later than the signalled end.
+  - The remaining time is always derived from the recorded start/end
+    timestamps (persisted with the session), so the correct state is shown even
+    after app restarts; the native end signal is an alert, not the source of
+    truth. The signal uses a normal notification sound and importance — on a
+    silent device no sound plays, which is acceptable (see ADR-0003).
 - Exercise details can be edited during the session (e.g. 8 reps were planned
   but 7 were done — the user logs the actual number). Editing is possible both
   before and after a set is marked as done.
