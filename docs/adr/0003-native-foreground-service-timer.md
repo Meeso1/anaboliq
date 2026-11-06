@@ -33,9 +33,24 @@ platform channels — no third-party foreground-service plugin:
 - Dart sends the timer's **end wall-clock timestamp**, which is persisted with
   the session state (sessions are persisted continuously per the spec). The
   service counts down natively (Handler loop) and keeps the persistent,
-  ongoing, normal-importance notification up to date ("Workout in progress —
-  <exercise>, mm:ss remaining"). Service lifecycle = session lifecycle: started
-  when a session starts/resumes, stopped when it is completed or ended.
+  ongoing, normal-importance notification up to date. Service lifecycle =
+  session lifecycle: started when a session starts/resumes, stopped when it
+  is completed or ended.
+- The ongoing notification's content is decided in TASK-0019 (2026-11-06):
+  total elapsed time, done/total exercises ("2/5 done") and the current
+  exercise — rendered as the notification title "Workout in progress" plus
+  the content text "<elapsed or countdown> · <done>/<total> done · <current
+  exercise>". Dart pushes structured fields (`updateSession {elapsedMillis,
+  doneExercises, totalExercises, currentExercise, timerArmed,
+  timerRemainingMillis}`) on session-state changes and at ~1/s for the
+  elapsed refresh (throttled in Dart — the channel is never hit more than
+  ~1/s). While a set countdown is armed (`timerArmed`), the elapsed segment
+  is replaced by the countdown — this service's own ticking countdown when
+  armed via `showTimer`, else the pushed `timerRemainingMillis` — and
+  rendered in an accent color (colored span over the content text). The
+  channel bridge ignores `showTimer`/`updateSession`/`clearTimer` while no
+  session is active, so a late push can never resurrect a stopped
+  notification after `stopSession`.
 - At the end, the service plays a bundled sound via `MediaPlayer` on the
   **default notification/media stream** and posts a normal "Time's up"
   notification (tap opens the app). Deliberately **not** the alarm stream and
@@ -93,9 +108,18 @@ platform channels — no third-party foreground-service plugin:
 - `android/app/src/main/kotlin/com/meeso/anaboliq/MainActivity.kt` —
   registers the timer channel on the Flutter engine.
 - `lib/services/workout_timer_service.dart` — Dart side: the
-  [WorkoutTimerService] interface, the MethodChannel implementation and a
-  test fake; `lib/services/providers.dart` exposes it to feature code so no
-  feature file touches platform channels directly (ADR-0004).
+  [WorkoutTimerService] interface (including the TASK-0019
+  `updateSession` notification push with the
+  [WorkoutNotificationUpdate] value object), the MethodChannel
+  implementation and a test fake; `lib/services/providers.dart` exposes it
+  to feature code so no feature file touches platform channels directly
+  (ADR-0004).
+- `lib/features/session/providers/workout_notification_sync.dart`
+  ([WorkoutNotificationSync], TASK-0019) — maps the session DTOs to the
+  notification content, dedups/throttles pushes to the channel, keeps the
+  native countdown armed from the persisted timestamps (re-entry resets the
+  service's armed state), and is owned by the `SessionController` so it
+  stops synchronously when the session is completed or ended.
 - The timer start/end timestamps are persisted on `performed_sets`
   (`timer_started_at` / `timer_ends_at`, epoch millis — schema v2,
   `lib/data/tables/performed_sets.dart`, migrated in

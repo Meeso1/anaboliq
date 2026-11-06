@@ -52,9 +52,14 @@ the session can be ended early, recording not-done work as skipped.
   the finish action (route and navigation entry wired by TASK-0020, content
   and toggle implemented by TASK-0021).
 - `lib/features/session/providers/session_providers.dart` — session detail
-  stream, running-session stream, `SessionController` and the pager's
-  current-page notifier (ADR-0004 intent layer; wires the repository and
-  the ADR-0003 timer service).
+  stream, running-session stream, `SessionController` (which also owns the
+  notification sync below) and the pager's current-page notifier (ADR-0004
+  intent layer; wires the repository and the ADR-0003 timer service).
+- `lib/features/session/providers/workout_notification_sync.dart` —
+  `WorkoutNotificationSync` (TASK-0019): maps the session state to the
+  ADR-0003 foreground service's ongoing-notification content (elapsed,
+  done/total exercises, current exercise, armed countdown), throttled to
+  ~1/s; owned by the controller so it stops with the session.
 - `lib/features/session/models/session_models.dart` — feature-layer DTOs
   (TASK-0010 convention).
 - `lib/services/workout_timer_service.dart` — the ADR-0003 timer service
@@ -96,6 +101,13 @@ the session can be ended early, recording not-done work as skipped.
   action.
 - Sets can be added to an exercise during the session (per-page "Add set").
 - Total elapsed session time is tracked and visible during the whole workout.
+- The persistent notification while the workout runs (ADR-0003) carries the
+  live session state: total elapsed time (replaced by the countdown, in an
+  accent color, while a set timer is armed), the done/total exercise count
+  (e.g. "2/5 done") and the current exercise — the exercise on the pager's
+  current page (falling back to the first unresolved exercise when the page
+  has no match). It refreshes on session-state changes and once per second
+  for the elapsed time; the persisted timestamps stay the source of truth.
 - Time-based exercises:
   - The user starts the timer for a time-based exercise; the remaining time
     counts down and the end of the time is signalled (sound). The signal must
