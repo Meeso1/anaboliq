@@ -27,9 +27,11 @@ here before implementation.
 
 ## Scope & Acceptance Criteria
 
-- [ ] Decide the exact notification content (candidates: elapsed total time,
-      done/total exercises, current exercise, remaining sets; mind the
-      notification's limited width and the armed-timer countdown variant).
+- [x] **Decided content (2026-11-06):** the ongoing notification shows **total
+      elapsed time**, **done/total exercises** (e.g. "2/5 done"), and the
+      **current exercise name**. When a set timer is armed, the elapsed time
+      is **replaced by the countdown** and the countdown text is shown in an
+      accent color (colored span in the notification text).
 - [ ] Extend the channel contract Dart→native (e.g. `startSession`/`updateSession`
       carrying a content string or structured fields) — keep `timerFinished`
       semantics unchanged.
@@ -43,3 +45,7 @@ here before implementation.
 ## Notes / Resolution
 
 - The end-of-timer alert notification ("Time's up") stays as is.
+- Decision recorded 2026-11-06 (product decision): elapsed + done/total +
+  current exercise; timer armed ⇒ countdown replaces elapsed and is
+  accent-colored. Implementation detail of "current exercise" (the page the
+  user is on vs. first pending) is a minor decision for the implementer.

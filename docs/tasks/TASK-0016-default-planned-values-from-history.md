@@ -28,16 +28,23 @@ implementation.
 
 ## Scope & Acceptance Criteria
 
-- [ ] Decide and document the exact rule: which past sessions count, which
-      value is picked (last performed / most frequent / best / average), how
-      skipped sets and multiple sets per exercise are handled, what happens
-      with no history (fall back to TASK-0015 fixed defaults).
-- [ ] Decide whether the user sees/edits the pre-filled value before it is
-      saved (TASK-0015 already opens the editor, so likely yes).
+- [x] **Decided rule (2026-11-06, product decision): last performed values.**
+      The default set for a newly added planned exercise is pre-filled from
+      the most recent past session in which that exercise was performed:
+      take that session's most recently performed (done) set of the exercise
+      and use its actual values (falling back to its planned values if no
+      actuals were logged). Skipped sets are ignored. Minor details for the
+      implementer: "most recent" = by session `started_at`; sessions with
+      status `ended` count if they contain a done set for the exercise.
+- [x] If there is no history for the exercise, fall back to the fixed
+      defaults from TASK-0015.
+- [x] The user sees/edits the pre-filled value before saving — TASK-0015
+      already opens the set editor right after adding, so the pre-fill is
+      simply what the editor shows.
 - [ ] Update docs/specs/workout-plans.md with the decided behavior.
 - [ ] Implement the rule + unit tests against seeded session data.
 
 ## Notes / Resolution
 
-- Blocked on a product decision; do not implement before the rule is written
-  down in this task and the plans spec.
+- Decision recorded 2026-11-06: "last performed values" rule (see above).
+  Depends on TASK-0015 landing first (fixed defaults as fallback).
