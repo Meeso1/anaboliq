@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../data/providers.dart';
 import '../../../data/repositories/plans_repository.dart'
     show PlannedSetInput, PlansRepository;
+import '../../../data/repositories/sessions_repository.dart'
+    show SessionsRepository;
 import '../../exercises/models/exercise_summary.dart';
 import '../models/plan_detail.dart';
 import '../models/plan_summary.dart';
@@ -76,62 +78,89 @@ Stream<PlanDetailSummary?> planDetail(Ref ref, String planId) {
 
 /// Intent-forwarding layer for plan mutations (ADR-0004 layering rule):
 /// widgets are dumb and call this controller; the controller calls the
-/// [PlansRepository], which is the only place that touches the DB.
+/// [PlansRepository], which is the only place that touches plan data. The
+/// last-performed lookup for new-set defaults (TASK-0016) is delegated to
+/// the [SessionsRepository] — all DB access stays in the data layer.
 @riverpod
 PlansController plansController(Ref ref) {
-  return PlansController(ref.watch(plansRepositoryProvider));
+  return PlansController(
+    ref.watch(plansRepositoryProvider),
+    ref.watch(sessionsRepositoryProvider),
+  );
 }
 
 /// Plan and planned-exercise/set mutations available to the UI.
 class PlansController {
-  PlansController(this._repository);
+  PlansController(this._plans, this._sessions);
 
-  final PlansRepository _repository;
+  final PlansRepository _plans;
+  final SessionsRepository _sessions;
 
   /// Creates a new (empty) plan and returns its [PlanSummary].
   ///
   /// Throws [ArgumentError] when [name] is empty — a plan name is required
   /// (docs/specs/workout-plans.md); the name dialog validates first.
   Future<PlanSummary> createPlan(String name) async {
-    final plan = await _repository.createPlan(name);
+    final plan = await _plans.createPlan(name);
     return PlanSummary.fromRow(plan);
   }
 
   /// Renames a plan. Throws [ArgumentError] when [name] is empty.
   Future<void> renamePlan(String planId, String name) =>
-      _repository.renamePlan(planId, name);
+      _plans.renamePlan(planId, name);
 
   /// Soft-deletes a plan (and its planned exercises). Past sessions are
   /// untouched — they render from their own snapshot (workout-plans.md).
-  Future<void> deletePlan(String planId) => _repository.deletePlan(planId);
+  Future<void> deletePlan(String planId) => _plans.deletePlan(planId);
 
   /// Persists the new plan order ([planIdsInOrder] rewritten to positions
   /// `0..n`). Reordering is an explicit UI action, never drag-and-drop
   /// outside the reorder mode (workout-plans.md, ADR-0002 rule 1).
   Future<void> reorderPlans(List<String> planIdsInOrder) =>
-      _repository.reorderPlans(planIdsInOrder);
+      _plans.reorderPlans(planIdsInOrder);
 
   /// One-shot read of a plan's detail as [PlanDetailSummary] DTOs — used by
   /// the UI e.g. to resolve a freshly added planned exercise for its set
   /// editor (TASK-0015) without waiting for the watch stream to re-emit.
   Future<PlanDetailSummary?> getPlanDetail(String planId) async {
-    final detail = await _repository.getPlanDetail(planId);
+    final detail = await _plans.getPlanDetail(planId);
     return detail == null ? null : PlanDetailSummary.fromRepository(detail);
   }
 
+  /// The default values a **new** planned set of [exercise] starts with
+  /// (TASK-0016): the exercise's last performed values — most recent session
+  /// by `started_at` with a done set; that session's latest done set's
+  /// actual values, falling back to the set's planned values — mapped onto
+  /// the fields of the exercise's tracking kind
+  /// ([defaultPlannedSetInputFromHistory]). Without any history it falls
+  /// back to the fixed TASK-0015 defaults ([defaultPlannedSetInput]).
+  ///
+  /// Single source of new-set defaults for both consumption paths: the
+  /// add-exercise flow and the set editor's "Add set" action (TASK-0023).
+  Future<PlannedSetInput> defaultPlannedSetInputFor(
+    ExerciseSummary exercise,
+  ) async {
+    final lastPerformed =
+        await _sessions.getLatestPerformedValues(exercise.id);
+    return defaultPlannedSetInputFromHistory(
+      exercise.trackingKind,
+      lastPerformed,
+    );
+  }
+
   /// Adds [exercise] to the plan, appended at the end of the plan's exercise
-  /// order, with exactly one planned set carrying the default values for the
-  /// exercise's tracking kind ([defaultPlannedSetInput], TASK-0015) — never
-  /// zero sets. Returns the new planned exercise's id so the UI can open its
+  /// order, with exactly one planned set carrying the exercise's default
+  /// values ([defaultPlannedSetInputFor], TASK-0016) — never zero sets.
+  /// Returns the new planned exercise's id so the UI can open its
   /// set editor right away (TASK-0015).
   Future<String> addPlannedExercise(
     String planId,
     ExerciseSummary exercise,
   ) async {
-    final created = await _repository.addPlannedExercise(
+    final created = await _plans.addPlannedExercise(
       planId,
       exercise.id,
-      sets: [defaultPlannedSetInput(exercise.trackingKind)],
+      sets: [await defaultPlannedSetInputFor(exercise)],
     );
     return created.id;
   }
@@ -139,14 +168,14 @@ class PlansController {
   /// Soft-deletes a planned exercise (with confirmation in the UI). Its
   /// planned sets stay in the database but are hidden via the parent.
   Future<void> deletePlannedExercise(String plannedExerciseId) =>
-      _repository.deletePlannedExercise(plannedExerciseId);
+      _plans.deletePlannedExercise(plannedExerciseId);
 
   /// Persists the new exercise order within the plan (explicit reorder mode).
   Future<void> reorderPlannedExercises(
     String planId,
     List<String> orderedIds,
   ) =>
-      _repository.reorderPlannedExercises(planId, orderedIds);
+      _plans.reorderPlannedExercises(planId, orderedIds);
 
   /// Appends one planned set to a planned exercise (used by the set editor's
   /// "add set" action).
@@ -154,7 +183,7 @@ class PlansController {
     String plannedExerciseId,
     PlannedSetInput input,
   ) =>
-      _repository.addPlannedSet(plannedExerciseId, input);
+      _plans.addPlannedSet(plannedExerciseId, input);
 
   /// Updates the target values of a planned set. `null` parameters leave the
   /// column unchanged — the set editor therefore cannot clear a value, only
@@ -175,7 +204,7 @@ class PlansController {
         weight == null) {
       return Future<void>.value();
     }
-    return _repository.updatePlannedSet(
+    return _plans.updatePlannedSet(
       setId,
       reps: reps,
       durationSeconds: durationSeconds,
@@ -186,5 +215,5 @@ class PlansController {
 
   /// Removes a planned set (used by the set editor's per-set delete action).
   Future<void> deletePlannedSet(String setId) =>
-      _repository.deletePlannedSet(setId);
+      _plans.deletePlannedSet(setId);
 }

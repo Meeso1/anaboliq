@@ -28,6 +28,28 @@ class SessionDetail {
   final List<PerformedExerciseDetail> exercises;
 }
 
+/// The last performed values of an exercise (TASK-0016), resolved by
+/// [SessionsRepository.getLatestPerformedValues]: each value is the chosen
+/// done performed set's **actual** value, falling back to that set's
+/// **planned** value where nothing was logged (the same fallback the
+/// save-back on completion applies).
+///
+/// Plain data class (not a drift row type) so it can cross into the feature
+/// layer without exposing drift part-file types (TASK-0010 convention).
+class LastPerformedSetValues {
+  const LastPerformedSetValues({
+    required this.reps,
+    required this.durationSeconds,
+    required this.distance,
+    required this.weight,
+  });
+
+  final int? reps;
+  final int? durationSeconds;
+  final double? distance;
+  final double? weight;
+}
+
 /// Repository for workout sessions: snapshot creation at session start,
 /// in-progress mutations (state is persisted continuously), and the
 /// lifecycle transitions complete/end.
@@ -98,6 +120,61 @@ class SessionsRepository {
           ..limit(1))
         .get();
     return rows.isEmpty ? null : rows.first;
+  }
+
+  /// The last performed values for [exerciseId] (TASK-0016): the most recent
+  /// session — by `started_at`, any status (running, completed, ended),
+  /// non-deleted only — that contains a **done** performed set of the
+  /// exercise, taking that session's done set that comes last in performed
+  /// order. Skipped and pending sets never qualify, so a newer session whose
+  /// sets were all skipped does not shadow an older session's done sets.
+  ///
+  /// Returns the set's actual values, falling back to the set's planned
+  /// values where nothing was logged; `null` when the exercise has no done
+  /// set in any session (the caller falls back to the fixed defaults,
+  /// TASK-0015). The per-tracking-kind mapping onto the plans feature's
+  /// `PlannedSetInput` happens in the feature layer — the DB stays
+  /// kind-agnostic here.
+  Future<LastPerformedSetValues?> getLatestPerformedValues(
+    String exerciseId,
+  ) async {
+    final query = _db.select(_db.performedSets).join([
+      innerJoin(
+        _db.performedExercises,
+        _db.performedExercises.id
+            .equalsExp(_db.performedSets.performedExerciseId),
+      ),
+      innerJoin(
+        _db.sessions,
+        _db.sessions.id.equalsExp(_db.performedExercises.sessionId),
+      ),
+    ])
+      ..where(
+        _db.performedExercises.exerciseId.equals(exerciseId) &
+            _db.performedSets.status.equalsValue(PerformedSetStatus.done) &
+            _db.sessions.deletedAt.isNull(),
+      )
+      // Newest session first; the id tiebreaker keeps two sessions started
+      // in the same millisecond deterministic (same rule as
+      // _allSessionDetailRows). Within the session, the done set latest in
+      // performed order wins (performed exercise position, then set
+      // position — the same order the session UI shows).
+      ..orderBy([
+        OrderingTerm.desc(_db.sessions.startedAt),
+        OrderingTerm.desc(_db.sessions.id),
+        OrderingTerm.desc(_db.performedExercises.position),
+        OrderingTerm.desc(_db.performedSets.position),
+      ])
+      ..limit(1);
+    final rows = await query.get();
+    if (rows.isEmpty) return null;
+    final set = rows.single.readTable(_db.performedSets);
+    return LastPerformedSetValues(
+      reps: set.actualReps ?? set.plannedReps,
+      durationSeconds: set.actualDurationSeconds ?? set.plannedDurationSeconds,
+      distance: set.actualDistance ?? set.plannedDistance,
+      weight: set.actualWeight ?? set.plannedWeight,
+    );
   }
 
   /// A single session by id, including soft-deleted ones.

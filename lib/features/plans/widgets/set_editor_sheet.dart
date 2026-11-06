@@ -50,9 +50,15 @@ class _SetEditorSheetState extends ConsumerState<SetEditorSheet> {
     super.dispose();
   }
 
-  void _addSet() {
+  Future<void> _addSet() async {
+    // TASK-0023: new staged sets come from the same history-aware default as
+    // the add-exercise flow (TASK-0016) — pre-filled, still editable.
+    final controller = ref.read(plansControllerProvider);
+    final input = await controller
+        .defaultPlannedSetInputFor(widget.plannedExercise.exercise);
+    if (!mounted) return;
     setState(() {
-      _drafts.add(_SetDraft.empty('new-${_newDraftCounter++}'));
+      _drafts.add(_SetDraft.staged('new-${_newDraftCounter++}', input));
     });
   }
 
@@ -64,8 +70,9 @@ class _SetEditorSheetState extends ConsumerState<SetEditorSheet> {
   }
 
   /// Persists the staged edits: removes deleted sets, inserts new ones and
-  /// updates the remaining ones. New sets with empty fields are inserted as
-  /// empty set rows (all value columns null).
+  /// updates the remaining ones. New sets are inserted with the values they
+  /// were staged with — the shared history-aware default (TASK-0023/0016),
+  /// possibly edited by the user.
   Future<void> _apply() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -265,14 +272,18 @@ class _SetDraft {
           distance: TextEditingController(text: _doubleText(set.distance)),
         );
 
-  _SetDraft.empty(String key)
+  /// A staged new set, pre-filled with the shared default values
+  /// ([PlansController.defaultPlannedSetInputFor], TASK-0023) — the fields
+  /// remain editable.
+  _SetDraft.staged(String key, PlannedSetInput input)
       : this(
           key: key,
           id: null,
-          reps: TextEditingController(),
-          weight: TextEditingController(),
-          duration: TextEditingController(),
-          distance: TextEditingController(),
+          reps: TextEditingController(text: _intText(input.reps)),
+          weight: TextEditingController(text: _doubleText(input.weight)),
+          duration:
+              TextEditingController(text: _intText(input.durationSeconds)),
+          distance: TextEditingController(text: _doubleText(input.distance)),
         );
 
   /// Stable key for widget keys: the set id for persisted sets, a synthetic

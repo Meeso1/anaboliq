@@ -3,7 +3,9 @@ import 'package:anaboliq/data/database.dart';
 import 'package:anaboliq/data/providers.dart';
 import 'package:anaboliq/data/repositories/exercises_repository.dart';
 import 'package:anaboliq/data/repositories/plans_repository.dart';
+import 'package:anaboliq/data/repositories/sessions_repository.dart';
 import 'package:anaboliq/data/tables/exercises.dart';
+import 'package:anaboliq/data/tables/performed_sets.dart';
 import 'package:anaboliq/features/plans/widgets/plan_carousel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,17 +17,20 @@ import '../../helpers.dart';
 /// the explicit reorder modes (unified icon + bottom-bar placement,
 /// TASK-0017), delete confirmations (plan actions behind the plan-name
 /// long-press, TASK-0022), the add-exercise flow through the TASK-0005
-/// picker (default set + immediate editor, TASK-0015), the compact
-/// name + set-count exercise tiles (TASK-0014) and the set editor.
+/// picker (last-performed default set + immediate editor, TASK-0015/0016),
+/// the compact name + set-count exercise tiles (TASK-0014) and the set
+/// editor ("Add set" stages the same shared defaults, TASK-0023).
 void main() {
   late AppDatabase db;
   late ExercisesRepository exercises;
   late PlansRepository plans;
+  late SessionsRepository sessions;
 
   setUp(() {
     db = createTestDatabase();
     exercises = ExercisesRepository(db);
     plans = PlansRepository(db);
+    sessions = SessionsRepository(db);
   });
   tearDown(() => db.close());
 
@@ -356,6 +361,128 @@ void main() {
   });
 
   testWidgets(
+      'TASK-0016: adding an exercise pre-fills the set editor with its '
+      'last performed values instead of the fixed defaults', (tester) async {
+    final squat = await exercises
+        .createExercise(name: 'Squat', trackingKind: TrackingKind.repsWeight);
+    final plan = await plans.createPlan('Leg day');
+    await plans.addPlannedExercise(
+      plan.id,
+      squat.id,
+      sets: const [PlannedSetInput(reps: 8, weight: 60)],
+    );
+
+    // Past session: the plan's Squat set was performed at 12 reps @ 80 kg.
+    final session = await sessions.startSession(planId: plan.id);
+    final sessionDetail = (await sessions.getSessionDetail(session.id))!;
+    await sessions.updatePerformedSet(
+      sessionDetail.exercises.single.sets.single.id,
+      actualReps: 12,
+      actualWeight: 80,
+      status: PerformedSetStatus.done,
+    );
+    await sessions.endSession(session.id);
+
+    await pumpApp(tester);
+
+    // Add the same exercise again from the picker.
+    await tester.tap(find.byKey(const Key('addExerciseButton')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('exerciseTile-${squat.id}')));
+    await tester.pumpAndSettle();
+
+    // The editor opened for the newly appended planned exercise; its single
+    // set carries the last performed values, not the fixed 8 @ 0 kg...
+    final addedEntry = (await plans.getPlanDetail(plan.id))!.exercises.last;
+    expect(addedEntry.sets, hasLength(1));
+    expect(addedEntry.sets.single.reps, 12);
+    expect(addedEntry.sets.single.weight, 80);
+
+    // ...and the editor fields show them pre-filled.
+    final newSetId = addedEntry.sets.single.id;
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorRepsField-$newSetId')))
+          .controller
+          ?.text,
+      '12',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorWeightField-$newSetId')))
+          .controller
+          ?.text,
+      '80',
+    );
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets(
+      'TASK-0023: the set editor\'s "Add set" stages the same shared '
+      'last-performed default (TASK-0016), not an empty set', (tester) async {
+    final bench = await exercises.createExercise(
+        name: 'Bench press', trackingKind: TrackingKind.repsWeight);
+    final plan = await plans.createPlan('Push day');
+    final pe = await plans.addPlannedExercise(
+      plan.id,
+      bench.id,
+      sets: const [PlannedSetInput(reps: 8, weight: 60)],
+    );
+
+    // History: a past session performed the bench set at 12 reps @ 70 kg.
+    final session = await sessions.startSession(planId: plan.id);
+    final sessionDetail = (await sessions.getSessionDetail(session.id))!;
+    await sessions.updatePerformedSet(
+      sessionDetail.exercises.single.sets.single.id,
+      actualReps: 12,
+      actualWeight: 70,
+      status: PerformedSetStatus.done,
+    );
+    await sessions.endSession(session.id);
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(Key('plannedExerciseEditButton-${pe.id}')));
+    await tester.pumpAndSettle();
+
+    // "Add set" stages a draft pre-filled with the last performed values —
+    // no empty fields — without persisting anything yet.
+    await tester.tap(find.byKey(const Key('setEditorAddSetButton')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const Key('setEditorRepsField-new-0')))
+          .controller
+          ?.text,
+      '12',
+    );
+    expect(
+      tester
+          .widget<TextField>(
+              find.byKey(const Key('setEditorWeightField-new-0')))
+          .controller
+          ?.text,
+      '70',
+    );
+    expect(
+      (await plans.getPlanDetail(plan.id))!.exercises.single.sets,
+      hasLength(1),
+      reason: 'staged only — nothing persisted before Done',
+    );
+
+    // Done persists the staged set with its pre-filled values.
+    await tester.tap(find.byKey(const Key('setEditorDoneButton')));
+    await tester.pumpAndSettle();
+    final sets = (await plans.getPlanDetail(plan.id))!.exercises.single.sets;
+    expect(sets, hasLength(2));
+    expect(sets[1].reps, 12);
+    expect(sets[1].weight, 70);
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets(
       'set editor: editing the default set (reps + weight) and adding a '
       'second set', (tester) async {
     final squat = await exercises
@@ -382,9 +509,11 @@ void main() {
     await tester.enterText(
         find.byKey(Key('setEditorWeightField-$setId')), '60');
 
-    // Add a second set with different values.
+    // Add a second set — staged pre-filled with the shared default (here
+    // the fixed 8 @ 0 kg fallback: the exercise has no history), then
+    // overwritten with different values.
     await tester.tap(find.byKey(const Key('setEditorAddSetButton')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.enterText(
         find.byKey(const Key('setEditorRepsField-new-0')), '8');
     await tester.enterText(
@@ -425,9 +554,10 @@ void main() {
     await tester.pump();
     expect(find.text('No sets yet. Add one below.'), findsOneWidget);
 
-    // ...and add a duration set.
+    // ...and add a duration set — staged pre-filled with the fixed 60 s
+    // fallback, then overwritten.
     await tester.tap(find.byKey(const Key('setEditorAddSetButton')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.enterText(
         find.byKey(const Key('setEditorDurationField-new-0')), '45');
     await tester.tap(find.byKey(const Key('setEditorDoneButton')));

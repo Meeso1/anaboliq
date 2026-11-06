@@ -487,4 +487,200 @@ void main() {
       expect(rows.single.deletedAt, isNotNull);
     });
   });
+
+  group('last performed values (TASK-0016)', () {
+    /// Marks a performed set done with the given actual values (omitted
+    /// columns stay null, like the UI logging nothing for them).
+    Future<void> markDone(
+      String setId, {
+      int? reps,
+      int? durationSeconds,
+      double? distance,
+      double? weight,
+    }) {
+      return sessions.updatePerformedSet(
+        setId,
+        actualReps: reps,
+        actualDurationSeconds: durationSeconds,
+        actualDistance: distance,
+        actualWeight: weight,
+        status: PerformedSetStatus.done,
+      );
+    }
+
+    test('returns null when the exercise was never performed', () async {
+      final (_, benchEntry, _) = await seedPlan();
+      expect(
+        await sessions.getLatestPerformedValues(benchEntry.exerciseId),
+        isNull,
+      );
+    });
+
+    test('a session with only pending/skipped sets yields null', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      for (final set in detail.exercises.first.sets) {
+        await sessions.skipPerformedSet(set.id);
+      }
+
+      expect(
+        await sessions.getLatestPerformedValues(benchEntry.exerciseId),
+        isNull,
+        reason: 'no done set exists, running or not',
+      );
+    });
+
+    test('returns the last done set\'s actual values (highest position)',
+        () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      final benchSets = detail.exercises.first.sets;
+      await markDone(benchSets[0].id, reps: 8, weight: 60);
+      await markDone(benchSets[1].id, reps: 6, weight: 70);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 6, reason: 'the latest done set in performed order');
+      expect(last.weight, 70);
+      expect(last.durationSeconds, isNull);
+      expect(last.distance, isNull);
+    });
+
+    test('null actuals fall back to the done set\'s planned values',
+        () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      // Marked done without logging anything: the copied planned values
+      // (8 reps @ 60 kg) are the performed values.
+      await markDone(detail.exercises.first.sets[0].id);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 8);
+      expect(last.weight, 60);
+    });
+
+    test('skipped sets are ignored even at the highest position', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      final benchSets = detail.exercises.first.sets;
+      await markDone(benchSets[0].id, reps: 5, weight: 50);
+      await sessions.skipPerformedSet(benchSets[1].id);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 5);
+      expect(last.weight, 50);
+    });
+
+    test('the most recent session with a done set wins', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final first = await sessions.startSession(planId: plan.id);
+      final firstDetail = (await sessions.getSessionDetail(first.id))!;
+      await markDone(firstDetail.exercises.first.sets[0].id,
+          reps: 9, weight: 61);
+      advanceMinute();
+
+      final second = await sessions.startSession(planId: plan.id);
+      final secondDetail = (await sessions.getSessionDetail(second.id))!;
+      await markDone(secondDetail.exercises.first.sets[0].id,
+          reps: 7, weight: 65);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 7);
+      expect(last.weight, 65);
+    });
+
+    test(
+        'a newer session without done sets does not shadow an older '
+        'session\'s done sets', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final first = await sessions.startSession(planId: plan.id);
+      final firstDetail = (await sessions.getSessionDetail(first.id))!;
+      await markDone(firstDetail.exercises.first.sets[0].id,
+          reps: 9, weight: 61);
+      advanceMinute();
+
+      final second = await sessions.startSession(planId: plan.id);
+      final secondDetail = (await sessions.getSessionDetail(second.id))!;
+      for (final set in secondDetail.exercises.first.sets) {
+        await sessions.skipPerformedSet(set.id);
+      }
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 9);
+      expect(last.weight, 61);
+    });
+
+    test('ended sessions count when they contain a done set', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      await markDone(detail.exercises.first.sets[0].id,
+          reps: 10, weight: 55);
+      advanceMinute();
+      await sessions.endSession(session.id);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 10);
+      expect(last.weight, 55);
+    });
+
+    test('completed sessions count when they contain a done set', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      await markDone(detail.exercises.first.sets[0].id,
+          reps: 10, weight: 55);
+      advanceMinute();
+      await sessions.completeSession(session.id);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 10);
+      expect(last.weight, 55);
+    });
+
+    test('soft-deleted sessions are ignored', () async {
+      final (plan, benchEntry, _) = await seedPlan();
+      final first = await sessions.startSession(planId: plan.id);
+      final firstDetail = (await sessions.getSessionDetail(first.id))!;
+      await markDone(firstDetail.exercises.first.sets[0].id,
+          reps: 9, weight: 61);
+      advanceMinute();
+
+      final second = await sessions.startSession(planId: plan.id);
+      final secondDetail = (await sessions.getSessionDetail(second.id))!;
+      await markDone(secondDetail.exercises.first.sets[0].id,
+          reps: 7, weight: 65);
+      await sessions.softDeleteSession(second.id);
+
+      final last =
+          (await sessions.getLatestPerformedValues(benchEntry.exerciseId))!;
+      expect(last.reps, 9, reason: 'the deleted session does not count');
+      expect(last.weight, 61);
+    });
+
+    test('time-based sets resolve the duration only', () async {
+      final (plan, _, plankEntry) = await seedPlan();
+      final session = await sessions.startSession(planId: plan.id);
+      final detail = (await sessions.getSessionDetail(session.id))!;
+      await markDone(detail.exercises.last.sets.single.id,
+          durationSeconds: 55);
+
+      final last =
+          (await sessions.getLatestPerformedValues(plankEntry.exerciseId))!;
+      expect(last.durationSeconds, 55);
+      expect(last.reps, isNull);
+      expect(last.weight, isNull);
+      expect(last.distance, isNull);
+    });
+  });
 }
