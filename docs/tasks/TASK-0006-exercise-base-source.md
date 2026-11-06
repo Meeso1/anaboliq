@@ -1,7 +1,7 @@
 ---
 id: TASK-0006
 title: Decide exercise base source (default exercise library)
-query: status:open type:requirement priority:low
+query: status:done type:requirement priority:low
 created: 2026-11-06
 updated: 2026-11-06
 specs:
@@ -9,7 +9,7 @@ specs:
   - docs/specs/workout-plans.md
 adrs:
   - docs/adr/0002-data-model-and-snapshots.md
-spec_commit: 6d4311ce2e1f2077a3f849d25414c817c3a0c095
+spec_commit: ec081ea3f895d9395c6517634d2e5b925dfd6307
 entry_points:
   - lib/main.dart
 ---
@@ -31,3 +31,10 @@ etc.) — hardcoded list, bundled dataset, or a remote source later.
 ## Notes / Resolution
 
 - Not blocking TASK-0005; decide after the custom-exercise flow exists.
+- **Decided (2026-11-06, product decision):** the first release ships **no
+  default/base exercise library** — users create custom exercises or pick
+  from previously defined custom ones (TASK-0005 as implemented). A seeded
+  base (hardcoded list, bundled asset, or remote source later) remains an
+  option for a future release; if added, seeding must respect exercise
+  immutability (ADR-0002: copy-based changes, soft delete) and this task
+  should be reopened to specify import/update behavior.
