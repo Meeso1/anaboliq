@@ -47,6 +47,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Generated code (build_runner: drift, riverpod) — regenerate with
+# `dart run build_runner build --delete-conflicting-outputs` (ADR-0001)
+*.g.dart
+
 # Local configuration/secrets (e.g. future sync backend credentials)
 .env
 .env.*
