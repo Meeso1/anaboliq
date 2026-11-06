@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'features/plans/plans_screen.dart';
+import 'features/session/session_placeholder.dart'
+    show SessionPlaceholderScreen, sessionNewRoute;
+
 part 'app.g.dart';
 
 /// Paths of the two bottom-navigation tabs (ADR-0005).
@@ -27,12 +31,22 @@ class AnaboliqApp extends ConsumerWidget {
 
 /// App router: a [ShellRoute] with two bottom-navigation tabs, Plans and
 /// History (ADR-0005). The in-workout session flow and session details are
-/// pushed outside the shell later (TASK-0002/TASK-0003).
+/// pushed outside the shell: `/session/new` is the first such route (the
+/// session behavior itself is TASK-0002, so it currently renders a
+/// placeholder screen).
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
   final router = GoRouter(
     initialLocation: _plansPath,
     routes: [
+      // Session routes are pushed OUTSIDE the shell (ADR-0005): no bottom
+      // navigation bar while a workout is running.
+      GoRoute(
+        path: sessionNewRoute,
+        builder: (context, state) => SessionPlaceholderScreen(
+          planId: state.uri.queryParameters['planId'],
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => _NavigationShell(
           location: state.matchedLocation,
@@ -41,7 +55,7 @@ GoRouter router(Ref ref) {
         routes: [
           GoRoute(
             path: _plansPath,
-            builder: (context, state) => const _PlansPlaceholder(),
+            builder: (context, state) => const PlansScreen(),
           ),
           GoRoute(
             path: _historyPath,
@@ -83,21 +97,6 @@ class _NavigationShell extends StatelessWidget {
             label: 'History',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Temporary placeholder — the real plan screen is implemented in TASK-0001.
-class _PlansPlaceholder extends StatelessWidget {
-  const _PlansPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Plans')),
-      body: const Center(
-        child: Text('Plan screens are implemented in TASK-0001.'),
       ),
     );
   }

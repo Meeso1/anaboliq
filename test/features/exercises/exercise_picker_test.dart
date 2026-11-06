@@ -56,15 +56,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Unmounts the widget tree inside the test's fake-async zone and drains
-  /// the timer drift schedules when its reactive watch stream is cancelled
-  /// (on provider disposal during tree teardown). Without this the
-  /// pending-timer invariant fails at test end.
-  Future<void> drainTeardownTimers(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 1));
-  }
-
   testWidgets(
       'picker lists defined exercises and offers create-custom; creating '
       'validates the name and pops with the new exercise', (tester) async {
@@ -117,7 +108,7 @@ void main() {
     expect(row.muscleArea, 'Core');
     expect(row.color, picked!.color);
     expect(row.deletedAt, isNull);
-    await drainTeardownTimers(tester);
+    await unmountTreeAndDrainTimers(tester);
   });
 
   testWidgets('picker lists only non-deleted exercises', (tester) async {
@@ -132,7 +123,7 @@ void main() {
 
     expect(find.text('Plank'), findsOneWidget);
     expect(find.text('Squat'), findsNothing);
-    await drainTeardownTimers(tester);
+    await unmountTreeAndDrainTimers(tester);
   });
 
   testWidgets(
@@ -179,6 +170,6 @@ void main() {
     expect(detail.exercises.single.exercise.name, 'Bench press');
     expect(detail.exercises.single.exercise.trackingKind,
         TrackingKind.repsWeight);
-    await drainTeardownTimers(tester);
+    await unmountTreeAndDrainTimers(tester);
   });
 }
