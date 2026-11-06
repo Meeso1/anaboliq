@@ -54,6 +54,22 @@ class SessionsRepository {
         .watch();
   }
 
+  /// Live stream of the newest running session, or `null` while none is
+  /// running — drives the "Workout in progress — Continue" banner on the
+  /// plans home and the cold-start redirect (ADR-0005 re-entry points).
+  Stream<Session?> watchRunningSession() {
+    return (_db.select(_db.sessions)
+          ..where(
+            (s) =>
+                s.status.equalsValue(SessionStatus.running) &
+                s.deletedAt.isNull(),
+          )
+          ..orderBy([(s) => OrderingTerm.desc(s.startedAt)])
+          ..limit(1))
+        .watch()
+        .map((rows) => rows.isEmpty ? null : rows.first);
+  }
+
   /// The most recent running session, if any — used to re-offer a workout in
   /// progress after an app restart (ADR-0005 re-entry point).
   Future<Session?> getRunningSession() async {
@@ -100,9 +116,20 @@ class SessionsRepository {
   /// session-owned `performed_*` tables (ADR-0002 rule 2). The session is
   /// self-contained — later plan edits or deletion never affect it.
   ///
+  /// Pre-start adjustments (docs/specs/workout-session.md) apply to this
+  /// session only and never touch the plan:
+  /// - [removedPlannedExerciseIds] excludes planned exercises from the
+  ///   snapshot,
+  /// - [orderedPlannedExerciseIds] gives the performed order; entries missing
+  ///   from the list keep their plan order after the listed ones.
+  ///
   /// Copied performed sets start with status `pending`: neither done nor
   /// skipped yet (see [PerformedSetStatus]).
-  Future<Session> startSession({required String planId}) {
+  Future<Session> startSession({
+    required String planId,
+    Set<String> removedPlannedExerciseIds = const {},
+    List<String>? orderedPlannedExerciseIds,
+  }) {
     return _db.transaction(() async {
       final plan = await (_db.select(_db.plans)
             ..where((p) => p.id.equals(planId) & p.deletedAt.isNull()))
@@ -130,9 +157,29 @@ class SessionsRepository {
             ..orderBy([(pe) => OrderingTerm.asc(pe.position)]))
           .get();
 
+      // Apply the session-only adjustments, then renumber the performed
+      // positions 0..n in display order (the plan's positions are never
+      // modified).
+      var entries = plannedExercises
+          .where((pe) => !removedPlannedExerciseIds.contains(pe.id))
+          .toList();
+      if (orderedPlannedExerciseIds != null) {
+        final rank = {
+          for (final (i, id) in orderedPlannedExerciseIds.indexed) id: i,
+        };
+        entries.sort((a, b) {
+          final ra = rank[a.id];
+          final rb = rank[b.id];
+          if (ra != null && rb != null) return ra.compareTo(rb);
+          if (ra != null) return -1;
+          if (rb != null) return 1;
+          return a.position.compareTo(b.position);
+        });
+      }
+
       // Fetch all planned sets of the snapshot in one query and group them by
       // their planned exercise, preserving the per-exercise order.
-      final plannedExerciseIds = plannedExercises.map((pe) => pe.id).toList();
+      final plannedExerciseIds = entries.map((pe) => pe.id).toList();
       final plannedSetsByExercise = <String, List<PlannedSet>>{};
       if (plannedExerciseIds.isNotEmpty) {
         final plannedSets = await (_db.select(_db.plannedSets)
@@ -145,7 +192,7 @@ class SessionsRepository {
       }
 
       await _db.batch((batch) {
-        for (final pe in plannedExercises) {
+        for (final (index, pe) in entries.indexed) {
           final performedExerciseId = _uuid.v4();
           batch.insert(
             _db.performedExercises,
@@ -154,7 +201,7 @@ class SessionsRepository {
               sessionId: Value(sessionId),
               plannedExerciseId: Value(pe.id),
               exerciseId: Value(pe.exerciseId),
-              position: Value(pe.position),
+              position: Value(index),
             ),
           );
           for (final plannedSet
@@ -244,7 +291,9 @@ class SessionsRepository {
   }
 
   /// Updates one performed set's logged (actual) values and/or its status.
-  /// `null` parameters leave the corresponding column unchanged.
+  /// `null` parameters leave the corresponding column unchanged; timer
+  /// timestamps are managed through [startSetTimer] and
+  /// [clearPerformedSetTimer] instead.
   Future<void> updatePerformedSet(
     String setId, {
     int? actualReps,
@@ -268,6 +317,110 @@ class SessionsRepository {
           : Value(actualWeight),
       status: status == null ? const Value.absent() : Value(status),
     ));
+  }
+
+  /// Marks a performed set done, enforcing the in-workout ordering rule
+  /// (docs/specs/workout-session.md): within an exercise, sets are marked
+  /// done one-by-one in order — only the exercise's **first pending set**
+  /// (by position) may be marked done. Already-resolved sets cannot be
+  /// re-marked.
+  ///
+  /// Returns `true` when this resolved a set whose countdown was still
+  /// running (`timer_ends_at` in the future); the caller should then disarm
+  /// the native timer ([WorkoutTimerService.clearTimer], ADR-0003).
+  Future<bool> markSetDone(String setId) {
+    return _db.transaction(() async {
+      final set = await _requirePending(setId, 'marked done');
+      final earlierPending = await (_db.select(_db.performedSets)
+            ..where((s) =>
+                s.performedExerciseId.equals(set.performedExerciseId) &
+                s.status.equalsValue(PerformedSetStatus.pending) &
+                s.position.isSmallerThanValue(set.position)))
+          .get();
+      if (earlierPending.isNotEmpty) {
+        throw StateError(
+          'Set ${set.id} cannot be marked done: an earlier pending set of '
+          'the same exercise must be resolved first (one-by-one in order).',
+        );
+      }
+      final cleared = await _clearRunningTimer(set);
+      await updatePerformedSet(setId, status: PerformedSetStatus.done);
+      return cleared;
+    });
+  }
+
+  /// Skips a performed set ("marked as not done",
+  /// docs/specs/workout-session.md). Any pending set may be skipped, in any
+  /// position; already-resolved sets cannot be re-skipped.
+  ///
+  /// Returns `true` when this cleared a still-running countdown (see
+  /// [markSetDone]).
+  Future<bool> skipPerformedSet(String setId) {
+    return _db.transaction(() async {
+      final set = await _requirePending(setId, 'skipped');
+      final cleared = await _clearRunningTimer(set);
+      await updatePerformedSet(setId, status: PerformedSetStatus.skipped);
+      return cleared;
+    });
+  }
+
+  /// Starts the countdown for a performed set (time-based exercises):
+  /// persists the wall-clock start/end timestamps on the set — the source of
+  /// truth for the remaining time (ADR-0003) — and clears any other
+  /// still-running countdown in the same session (one timer at a time).
+  ///
+  /// Returns the end epoch-millis that the caller passes to the native
+  /// foreground service ([WorkoutTimerService.showTimer]).
+  Future<int> startSetTimer(String setId, {required int durationMillis}) {
+    return _db.transaction(() async {
+      final set = await _requirePending(setId, 'started a timer for');
+      final now = _now().millisecondsSinceEpoch;
+      final endsAt = now + durationMillis;
+
+      // Resolve the owning session through the performed exercise, then
+      // clear every other set's still-running countdown so the DB matches
+      // the single armed native timer.
+      final performedExercise = await (_db.select(_db.performedExercises)
+            ..where((pe) => pe.id.equals(set.performedExerciseId)))
+          .getSingle();
+      final otherArmed = await (_db.select(_db.performedSets).join([
+        innerJoin(
+          _db.performedExercises,
+          _db.performedExercises.id
+              .equalsExp(_db.performedSets.performedExerciseId),
+        ),
+      ])
+            ..where(
+              _db.performedExercises.sessionId
+                      .equals(performedExercise.sessionId) &
+                  _db.performedSets.timerEndsAt.isBiggerThanValue(now),
+            ))
+          .get();
+      for (final row in otherArmed) {
+        final other = row.readTable(_db.performedSets);
+        if (other.id == setId) continue; // the set being armed
+        await _clearRunningTimer(other);
+      }
+
+      // Write the timer timestamps directly (updatePerformedSet does not
+      // manage them — see its doc comment).
+      await (_db.update(_db.performedSets)..where((s) => s.id.equals(setId)))
+          .write(PerformedSetsCompanion(
+        timerStartedAt: Value(now),
+        timerEndsAt: Value(endsAt),
+      ));
+      return endsAt;
+    });
+  }
+
+  /// Clears a set's timer timestamps (countdown cancelled without resolving
+  /// the set). No-op for unknown sets or sets without timestamps.
+  Future<void> clearPerformedSetTimer(String setId) async {
+    final set = await (_db.select(_db.performedSets)
+          ..where((s) => s.id.equals(setId)))
+        .getSingleOrNull();
+    if (set == null) return;
+    await _clearRunningTimer(set);
   }
 
   /// Adds a set to a performed exercise during the session. The set has no
@@ -344,6 +497,40 @@ class SessionsRepository {
   }
 
   // -- internals ------------------------------------------------------------
+
+  /// Loads one performed set or throws if it does not exist or is already
+  /// resolved (only pending sets accept state changes).
+  Future<PerformedSet> _requirePending(String setId, String action) async {
+    final rows = await (_db.select(_db.performedSets)
+          ..where((s) => s.id.equals(setId)))
+        .get();
+    if (rows.isEmpty) {
+      throw StateError('Performed set $setId does not exist.');
+    }
+    final set = rows.single;
+    if (set.status != PerformedSetStatus.pending) {
+      throw StateError(
+        'Set $setId is ${set.status.name}; only pending sets can be $action.',
+      );
+    }
+    return set;
+  }
+
+  /// Nulls a set's timer timestamps when its countdown is still running
+  /// (ends in the future) and reports whether that happened. Past timestamps
+  /// stay as history.
+  Future<bool> _clearRunningTimer(PerformedSet set) async {
+    final endsAt = set.timerEndsAt;
+    if (endsAt == null || endsAt <= _now().millisecondsSinceEpoch) {
+      return false;
+    }
+    await (_db.update(_db.performedSets)..where((s) => s.id.equals(set.id)))
+        .write(const PerformedSetsCompanion(
+      timerStartedAt: Value(null),
+      timerEndsAt: Value(null),
+    ));
+    return true;
+  }
 
   /// Guards that [sessionId] exists and is still `running`.
   Future<Session> _requireRunning(String sessionId, String transition) async {

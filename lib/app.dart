@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'data/providers.dart';
 import 'features/plans/plans_screen.dart';
-import 'features/session/session_placeholder.dart'
-    show SessionPlaceholderScreen, sessionNewRoute;
+import 'features/session/session_routes.dart';
+import 'features/session/session_screen.dart';
+import 'features/session/session_start_screen.dart';
 
 part 'app.g.dart';
 
@@ -29,23 +31,53 @@ class AnaboliqApp extends ConsumerWidget {
   }
 }
 
-/// App router: a [ShellRoute] with two bottom-navigation tabs, Plans and
-/// History (ADR-0005). The in-workout session flow and session details are
-/// pushed outside the shell: `/session/new` is the first such route (the
-/// session behavior itself is TASK-0002, so it currently renders a
-/// placeholder screen).
+/// App router: a [ShellRoute] with the two bottom-navigation tabs, Plans and
+/// History (ADR-0005). The in-workout session flow is pushed outside the
+/// shell: `/session/new?planId=...` (pre-start adjustments) and
+/// `/session/:id` (the running/finished workout screen) — no bottom
+/// navigation bar while a workout is running.
+///
+/// Re-entry points for a running session (ADR-0005): on cold start the
+/// router redirects straight into the running session's screen, and the
+/// plans home shows a "Workout in progress — Continue" banner (implemented
+/// in the plans screen).
 @Riverpod(keepAlive: true)
 GoRouter router(Ref ref) {
+  var coldStartChecked = false;
+
   final router = GoRouter(
     initialLocation: _plansPath,
+    redirect: (context, state) async {
+      // Cold-start redirect (ADR-0005): if a running session exists in the
+      // DB when the app opens, land directly on its in-workout screen.
+      // Checked once per router lifetime, only from the initial plans route.
+      if (coldStartChecked || state.matchedLocation != _plansPath) {
+        return null;
+      }
+      coldStartChecked = true;
+      final running = await ref.read(sessionsRepositoryProvider).getRunningSession();
+      if (running != null) {
+        return sessionPath(running.id);
+      }
+      return null;
+    },
     routes: [
       // Session routes are pushed OUTSIDE the shell (ADR-0005): no bottom
       // navigation bar while a workout is running.
       GoRoute(
         path: sessionNewRoute,
-        builder: (context, state) => SessionPlaceholderScreen(
-          planId: state.uri.queryParameters['planId'],
-        ),
+        builder: (context, state) {
+          final planId = state.uri.queryParameters['planId'];
+          if (planId == null || planId.isEmpty) {
+            return const _MissingPlanIdScreen();
+          }
+          return SessionStartScreen(planId: planId);
+        },
+      ),
+      GoRoute(
+        path: sessionIdRoute,
+        builder: (context, state) =>
+            SessionScreen(sessionId: state.pathParameters['id']!),
       ),
       ShellRoute(
         builder: (context, state, child) => _NavigationShell(
@@ -92,8 +124,8 @@ class _NavigationShell extends StatelessWidget {
             label: 'Plans',
           ),
           NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
             label: 'History',
           ),
         ],
@@ -113,6 +145,21 @@ class _HistoryPlaceholder extends StatelessWidget {
       appBar: AppBar(title: const Text('History')),
       body: const Center(
         child: Text('History screens are implemented in TASK-0003.'),
+      ),
+    );
+  }
+}
+
+/// Error page when `/session/new` is opened without a `planId`.
+class _MissingPlanIdScreen extends StatelessWidget {
+  const _MissingPlanIdScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Workout')),
+      body: const Center(
+        child: Text('A session can only be started from a plan.'),
       ),
     );
   }

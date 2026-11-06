@@ -412,8 +412,8 @@ void main() {
   });
 
   testWidgets(
-      'start workout pushes the session route outside the shell '
-      '(TASK-0002 placeholder)', (tester) async {
+      'start workout pushes the pre-start session screen outside the shell '
+      '(TASK-0002)', (tester) async {
     final squat = await exercises
         .createExercise(name: 'Squat', trackingKind: TrackingKind.repsWeight);
     final plan = await plans.createPlan('Push day');
@@ -423,11 +423,14 @@ void main() {
     await tester.tap(find.byKey(const Key('startWorkoutButton')));
     await tester.pumpAndSettle();
 
-    // The session screen is pushed OUTSIDE the shell: no bottom navigation,
-    // and it is clearly marked as the TASK-0002 placeholder.
+    // The pre-start session screen is pushed OUTSIDE the shell: no bottom
+    // navigation, and it shows the plan's exercises for session-only
+    // adjustment (reorder/remove), with the "Start session" action.
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.textContaining('TASK-0002'), findsOneWidget);
-    expect(find.textContaining('Starting from plan: ${plan.id}'), findsOneWidget);
+    expect(find.text('Start workout'), findsOneWidget);
+    expect(find.textContaining('not changed'), findsOneWidget);
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.byKey(const Key('startSessionButton')), findsOneWidget);
 
     // Going back returns to the plans tab inside the shell.
     await tester.pageBack();

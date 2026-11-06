@@ -42,11 +42,20 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          // v2 (TASK-0002 / ADR-0003): nullable timer bookkeeping columns on
+          // `performed_sets` (timer_started_at / timer_ends_at, epoch
+          // millis). Purely additive — ALTER TABLE, no data migration.
+          if (from < 2) {
+            await m.addColumn(performedSets, performedSets.timerStartedAt);
+            await m.addColumn(performedSets, performedSets.timerEndsAt);
+          }
+        },
         beforeOpen: (details) async {
           // Enforce the declared foreign keys (cascades, history-protecting
           // references) instead of relying on SQLite's default `OFF`.

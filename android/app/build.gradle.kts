@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "com.meeso.anaboliq"
-    compileSdk = flutter.compileSdkVersion
+    // Explicit 37 (instead of flutter.compileSdkVersion=36): the
+    // permission_handler_android plugin's AAR metadata requires compiling
+    // against API 37+ (needed for the runtime POST_NOTIFICATIONS request,
+    // TASK-0002 / ADR-0003).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

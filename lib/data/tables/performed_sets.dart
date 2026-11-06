@@ -62,4 +62,13 @@ class PerformedSets extends Table {
   /// `pending` until the user marks the set done or skips it
   /// ([PerformedSetStatus]).
   IntColumn get status => intEnum<PerformedSetStatus>()();
+
+  // Timer bookkeeping for time-based exercises (TASK-0002 / ADR-0003).
+  // Both are wall-clock epoch milliseconds; both stay `null` until the user
+  // starts a countdown for this set. They are the **source of truth** for the
+  // remaining time — the UI always recomputes from them (correct state after
+  // app restarts), and the native foreground-service end signal is only an
+  // alert, never authoritative (ADR-0003).
+  IntColumn get timerStartedAt => integer().nullable()();
+  IntColumn get timerEndsAt => integer().nullable()();
 }

@@ -33,11 +33,16 @@ Future<void> unmountTreeAndDrainTimers(WidgetTester tester) async {
 /// intermediate layout shifts, which makes the drop index unreliable (a one
 /// row drag can land as a no-op or overshoot). Stepping with pumps simulates
 /// how the layout actually shifts during a real drag.
+///
+/// Pass [settle] for screens that run a periodic ticker (e.g. the session
+/// screen's one-second display ticker): `pumpAndSettle` would never settle
+/// there, so the caller supplies its own bounded pump loop instead.
 Future<void> dragBelow(
   WidgetTester tester,
   Key handleKey,
-  Key nextKey,
-) async {
+  Key nextKey, {
+  Future<void> Function(WidgetTester tester)? settle,
+}) async {
   final from = tester.getCenter(find.byKey(handleKey));
   final to = tester.getCenter(find.byKey(nextKey));
   const steps = 4;
@@ -49,5 +54,9 @@ Future<void> dragBelow(
     await tester.pump();
   }
   await gesture.up();
-  await tester.pumpAndSettle();
+  if (settle != null) {
+    await settle(tester);
+  } else {
+    await tester.pumpAndSettle();
+  }
 }

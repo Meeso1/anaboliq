@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../exercises/widgets/exercise_picker.dart';
-import '../session/session_placeholder.dart' show sessionNewRoute;
+import '../session/models/session_models.dart';
+import '../session/providers/session_providers.dart';
+import '../session/session_routes.dart' show sessionNewRoute, sessionPath;
 import 'models/plan_detail.dart';
 import 'models/plan_summary.dart';
 import 'providers/plans_providers.dart';
@@ -47,6 +49,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
   Widget build(BuildContext context) {
     final plansAsync = ref.watch(plansListProvider);
     final selectedId = ref.watch(selectedPlanIdProvider);
+    final runningSession = ref.watch(runningSessionProvider).value;
     final detailAsync = selectedId == null
         ? null
         : ref.watch(planDetailProvider(selectedId));
@@ -66,6 +69,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           }
           return Column(
             children: [
+              // Re-entry point for a running session (ADR-0005): while a
+              // workout is running, the plans home offers to continue it.
+              if (runningSession != null)
+                _RunningSessionBanner(session: runningSession),
               if (_planReorderMode)
                 PlanReorderList(
                   plans: plans,
@@ -293,6 +300,65 @@ class _NoPlansView extends StatelessWidget {
             label: const Text('Create plan'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Workout in progress — Continue" banner at the top of the plans home:
+/// the tap navigates straight into the running session's in-workout screen
+/// (ADR-0005 re-entry point 2).
+class _RunningSessionBanner extends StatelessWidget {
+  const _RunningSessionBanner({required this.session});
+
+  final SessionSummary session;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: InkWell(
+        key: const Key('runningSessionBanner'),
+        onTap: () => context.push(sessionPath(session.id)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.fitness_center,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Workout in progress',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                    ),
+                    Text(
+                      session.planName,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.tonal(
+                key: const Key('continueSessionButton'),
+                onPressed: () => context.push(sessionPath(session.id)),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
