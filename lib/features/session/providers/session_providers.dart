@@ -6,6 +6,7 @@ import '../../../data/repositories/sessions_repository.dart'
 import '../../../services/providers.dart';
 import '../../../services/workout_timer_service.dart';
 import '../models/session_models.dart';
+import 'workout_notification_sync.dart';
 
 part 'session_providers.g.dart';
 
@@ -71,14 +72,31 @@ class SessionController {
     required SessionsRepository sessionsRepository,
     required WorkoutTimerService workoutTimer,
   }) : _repository = sessionsRepository,
-       _timer = workoutTimer;
+       _timer = workoutTimer,
+       _notificationSync = WorkoutNotificationSync(workoutTimer: workoutTimer);
 
   final SessionsRepository _repository;
   final WorkoutTimerService _timer;
+  final WorkoutNotificationSync _notificationSync;
 
   /// Stream of native countdown-finished events (UI-refresh hints only,
   /// ADR-0003 — the persisted timestamps remain the source of truth).
   Stream<TimerFinishedEvent> get timerEvents => _timer.timerFinished;
+
+  /// Pushes the live session content for the ongoing foreground-service
+  /// notification (TASK-0019): total elapsed time, done/total exercises and
+  /// the current exercise (the pager's current page; a set countdown
+  /// replaces the elapsed segment). Meant to be fed on every session-state
+  /// emission and on the screen's one-second display ticker — the sync is
+  /// idempotent and throttles itself to ~1/s (see
+  /// [WorkoutNotificationSync]).
+  void syncNotification(
+    SessionDetailSummary detail, {
+    required int page,
+    required int nowMillis,
+  }) {
+    _notificationSync.update(detail, page: page, nowMillis: nowMillis);
+  }
 
   /// Starts a session from [planId] with the pre-start adjustments the user
   /// made on the start screen (session-only, the plan is never touched):
@@ -111,6 +129,9 @@ class SessionController {
   /// stops the native foreground service.
   Future<void> completeSession(String sessionId) async {
     await _repository.completeSession(sessionId);
+    // Cut the notification sync first — synchronously, before the service
+    // stops — so no notification update can land after `stopSession`.
+    _notificationSync.stop();
     await _timer.stopSession();
   }
 
@@ -118,6 +139,7 @@ class SessionController {
   /// plan untouched) and stops the native foreground service.
   Future<void> endSession(String sessionId) async {
     await _repository.endSession(sessionId);
+    _notificationSync.stop();
     await _timer.stopSession();
   }
 

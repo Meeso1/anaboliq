@@ -15,6 +15,75 @@ class TimerFinishedEvent {
   final String label;
 }
 
+/// Live session content for the ongoing "Workout in progress" notification
+/// (TASK-0019), pushed from Dart whenever the session state changes.
+///
+/// Structured fields, not a preformatted string: the native side renders the
+/// notification text (and keeps a running countdown fresh on its own Handler
+/// tick while the app is backgrounded), so it needs the raw values. While
+/// [timerArmed] is true the native side **replaces** the elapsed-time segment
+/// with the countdown (from its own armed end timestamp, falling back to
+/// [timerRemainingMillis]) and renders it in an accent color.
+class WorkoutNotificationUpdate {
+  const WorkoutNotificationUpdate({
+    required this.elapsedMillis,
+    required this.doneExercises,
+    required this.totalExercises,
+    required this.currentExercise,
+    this.timerArmed = false,
+    this.timerRemainingMillis = 0,
+  });
+
+  /// Total elapsed wall-clock session time (epoch-millis difference from the
+  /// persisted `started_at`, ADR-0002 rule 4).
+  final int elapsedMillis;
+
+  /// Fully resolved exercises (done/skipped throughout).
+  final int doneExercises;
+
+  /// Total performed exercises in the session.
+  final int totalExercises;
+
+  /// Display name of the exercise on the pager's current page; `''` when the
+  /// session has no exercises.
+  final String currentExercise;
+
+  /// Whether a set countdown is currently armed (persisted timestamps,
+  /// ADR-0003). Replaces the elapsed segment with the countdown.
+  final bool timerArmed;
+
+  /// Remaining countdown millis when [timerArmed]; unused otherwise. The
+  /// native side only needs this when its own countdown was not armed via
+  /// `showTimer` (e.g. right after a re-entry into the session).
+  final int timerRemainingMillis;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkoutNotificationUpdate &&
+      other.elapsedMillis == elapsedMillis &&
+      other.doneExercises == doneExercises &&
+      other.totalExercises == totalExercises &&
+      other.currentExercise == currentExercise &&
+      other.timerArmed == timerArmed &&
+      other.timerRemainingMillis == timerRemainingMillis;
+
+  @override
+  int get hashCode => Object.hash(
+        elapsedMillis,
+        doneExercises,
+        totalExercises,
+        currentExercise,
+        timerArmed,
+        timerRemainingMillis,
+      );
+
+  @override
+  String toString() =>
+      'WorkoutNotificationUpdate(elapsed ${elapsedMillis}ms, '
+      '$doneExercises/$totalExercises done, current "$currentExercise", '
+      'armed $timerArmed (${timerRemainingMillis}ms))';
+}
+
 /// Abstract interface over the native Android workout-timer foreground
 /// service (ADR-0003).
 ///
@@ -24,7 +93,9 @@ class TimerFinishedEvent {
 ///
 /// - channel name: `com.meeso.anaboliq/workout_timer`
 /// - Dart → native: `startSession` {sessionId}, `showTimer`
-///   {label, endTimeMillis}, `clearTimer` {}, `stopSession` {}
+///   {label, endTimeMillis}, `clearTimer` {}, `stopSession` {},
+///   `updateSession` {elapsedMillis, doneExercises, totalExercises,
+///   currentExercise, timerArmed, timerRemainingMillis} (TASK-0019)
 /// - native → Dart: `timerFinished` {label}
 abstract class WorkoutTimerService {
   /// Starts the foreground service with its persistent "Workout in progress"
@@ -33,9 +104,9 @@ abstract class WorkoutTimerService {
   Future<void> startSession({required String sessionId});
 
   /// Arms the native countdown to the wall-clock [endTimeMillis] (epoch
-  /// millis): the notification text becomes "[label] — mm:ss remaining" and
-  /// a bundled beep + "Time's up" notification fire when it reaches zero.
-  /// Re-arming replaces the previous countdown (one timer at a time).
+  /// millis): the notification shows a live countdown and a bundled beep +
+  /// "Time's up" notification fire when it reaches zero. Re-arming replaces
+  /// the previous countdown (one timer at a time).
   Future<void> showTimer({required String label, required int endTimeMillis});
 
   /// Disarms the countdown (if any); the notification falls back to the
@@ -45,6 +116,14 @@ abstract class WorkoutTimerService {
   /// Stops the foreground service and removes the notification. Called when
   /// the session is completed or ended.
   Future<void> stopSession();
+
+  /// Pushes the live session content for the ongoing notification
+  /// (TASK-0019): total elapsed time, done/total exercises and the current
+  /// exercise; while a set countdown is armed the native side replaces the
+  /// elapsed segment with the countdown and renders it in an accent color.
+  /// Called on session-state changes and throttled to ~1/s for the elapsed
+  /// refresh (the native timestamps stay the source of truth, ADR-0003).
+  Future<void> updateSession(WorkoutNotificationUpdate update);
 
   /// Stream of native `timerFinished` events (UI-refresh hints only).
   Stream<TimerFinishedEvent> get timerFinished;
@@ -110,6 +189,18 @@ class MethodChannelWorkoutTimerService implements WorkoutTimerService {
   @override
   Future<void> stopSession() => _channel.invokeMethod<void>('stopSession');
 
+  @override
+  Future<void> updateSession(WorkoutNotificationUpdate update) {
+    return _channel.invokeMethod<void>('updateSession', {
+      'elapsedMillis': update.elapsedMillis,
+      'doneExercises': update.doneExercises,
+      'totalExercises': update.totalExercises,
+      'currentExercise': update.currentExercise,
+      'timerArmed': update.timerArmed,
+      'timerRemainingMillis': update.timerRemainingMillis,
+    });
+  }
+
   /// Runtime POST_NOTIFICATIONS request (Android 13+); a no-op on older
   /// Android versions and platforms without the plugin (e.g. tests).
   Future<void> _ensureNotificationPermission() async {
@@ -138,6 +229,13 @@ class FakeWorkoutTimerService implements WorkoutTimerService {
   /// Labels currently armed, most recent last (only the last one is live).
   final List<String> armedLabels = [];
 
+  /// Every [updateSession] payload, in push order (TASK-0019 assertions).
+  final List<WorkoutNotificationUpdate> updates = [];
+
+  /// The most recent [updateSession] payload, or `null` before the first.
+  WorkoutNotificationUpdate? get lastUpdate =>
+      updates.isEmpty ? null : updates.last;
+
   @override
   Future<void> startSession({required String sessionId}) async {
     calls.add('startSession($sessionId)');
@@ -162,6 +260,17 @@ class FakeWorkoutTimerService implements WorkoutTimerService {
   Future<void> stopSession() async {
     calls.add('stopSession');
     armedLabels.clear();
+  }
+
+  @override
+  Future<void> updateSession(WorkoutNotificationUpdate update) async {
+    calls.add(
+      'updateSession(${update.elapsedMillis}ms, '
+      '${update.doneExercises}/${update.totalExercises} done, '
+      'current=${update.currentExercise}, '
+      'armed=${update.timerArmed}(${update.timerRemainingMillis}ms))',
+    );
+    updates.add(update);
   }
 
   @override

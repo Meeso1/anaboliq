@@ -395,7 +395,9 @@ void main() {
     // In the in-workout flow (outside the shell), foreground service armed.
     expect(find.text('Workout'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    expect(timer.calls.last, 'startSession(${session.id})');
+    expect(timer.calls, contains('startSession(${session.id})'));
+    // The re-entry start is followed by the TASK-0019 notification update.
+    expect(timer.calls.last, startsWith('updateSession('));
 
     await unmountTreeAndDrainTimers(tester);
   });

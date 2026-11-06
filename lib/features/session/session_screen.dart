@@ -97,6 +97,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(sessionDetailProvider(widget.sessionId));
     final pagerState = ref.watch(sessionCurrentPageProvider);
+    // Watched (not just read) so the controller — and its notification sync
+    // — stays pinned while the screen is mounted: the summary screen's
+    // complete/end actions must act on the same controller instance this
+    // screen feeds (ADR-0004).
+    final controller = ref.watch(sessionControllerProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Workout'),
@@ -116,6 +121,19 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
           final page = detail.exercises.isEmpty
               ? 0
               : pagerState.clamp(0, detail.exercises.length - 1);
+          // TASK-0019: keep the foreground-service notification in sync with
+          // the session state — fed on every build (the detail stream
+          // re-emits on each mutation; the one-second display ticker keeps
+          // the elapsed time fresh). Idempotent inside: identical content is
+          // not re-pushed, so the channel is hit only on real changes and at
+          // most ~1/s for the elapsed refresh.
+          if (running) {
+            controller.syncNotification(
+              detail,
+              page: page,
+              nowMillis: DateTime.now().millisecondsSinceEpoch,
+            );
+          }
           return Column(
             children: [
               _SessionHeader(

@@ -626,7 +626,9 @@ void main() {
 
       expect(find.text('Workout'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(timer.calls.last, 'startSession(${next.id})');
+      expect(timer.calls, contains('startSession(${next.id})'));
+      // The re-entry start is followed by the TASK-0019 notification update.
+      expect(timer.calls.last, startsWith('updateSession('));
 
       await unmountTreeAndDrainTimers(tester);
     },
@@ -657,4 +659,85 @@ void main() {
       await unmountTreeAndDrainTimers(tester);
     },
   );
+
+  testWidgets('the ongoing notification update carries the decided content: '
+      'elapsed, done/total exercises and the current exercise — following '
+      'set resolution and page changes (TASK-0019)', (tester) async {
+    await seedRunningSession();
+
+    await pumpApp(tester);
+
+    // Pushed right after entry: 0/2 done, current exercise = page 0.
+    var update = timer.lastUpdate;
+    expect(update, isNotNull);
+    expect(update!.doneExercises, 0);
+    expect(update.totalExercises, 2);
+    expect(update.currentExercise, 'Bench press');
+    expect(update.timerArmed, isFalse);
+    // Total elapsed time from the persisted started_at (the test runs
+    // within a minute of the seed).
+    expect(update.elapsedMillis, inInclusiveRange(0, 60 * 1000));
+
+    // Resolving the bench press (both sets) advances the exercise counter
+    // while the plank is still pending.
+    await tester.tap(find.byKey(const Key('bottomDoneButton')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('bottomDoneButton')));
+    await settle(tester);
+    update = timer.lastUpdate!;
+    expect(update.doneExercises, 1);
+    expect(update.currentExercise, 'Bench press');
+
+    // Swiping to the plank makes it the notification's current exercise.
+    await swipeToNextExercise(tester, find.text('Bench press'));
+    await settle(tester);
+    update = timer.lastUpdate!;
+    expect(update.currentExercise, 'Plank');
+    expect(update.doneExercises, 1);
+    expect(update.totalExercises, 2);
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets('arming a set countdown pushes the armed update (countdown '
+      'replaces the elapsed segment) and clearing reverts it (TASK-0019)',
+      (tester) async {
+    final (_, detail) = await seedRunningSession();
+    final plankSet = detail.exercises
+        .firstWhere((e) => e.exercise.name == 'Plank')
+        .sets[0]
+        .id;
+
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('sessionProgressDot-1')));
+    await settle(tester);
+
+    await tester.tap(find.byKey(Key('setStartTimerButton-$plankSet')));
+    await settle(tester);
+
+    var update = timer.lastUpdate!;
+    expect(update.timerArmed, isTrue);
+    // Remaining countdown from the persisted end timestamp (60 s planned;
+    // the update lands within a second of the arm).
+    expect(update.timerRemainingMillis, inInclusiveRange(55 * 1000, 60 * 1000));
+    expect(update.currentExercise, 'Plank');
+    // The native countdown is armed from the persisted end timestamp — by
+    // the controller's arm and the sync's persisted-state re-arm alike.
+    final persisted = (await sessions.getSessionDetail(detail.session.id))!;
+    final endsAt = persisted.exercises
+        .firstWhere((e) => e.exercise.name == 'Plank')
+        .sets
+        .single
+        .timerEndsAt!;
+    expect(timer.calls, contains('showTimer(Plank, $endsAt)'));
+
+    // Clearing the countdown: the notification reverts to the elapsed time.
+    await tester.tap(find.byKey(Key('setClearTimerButton-$plankSet')));
+    await settle(tester);
+    update = timer.lastUpdate!;
+    expect(update.timerArmed, isFalse);
+    expect(update.timerRemainingMillis, 0);
+
+    await unmountTreeAndDrainTimers(tester);
+  });
 }
