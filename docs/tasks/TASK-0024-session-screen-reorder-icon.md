@@ -1,14 +1,14 @@
 ---
 id: TASK-0024
 title: In-workout session screen reorder toggle should use the shared reorder icon (TASK-0017 convention)
-query: status:open type:tech-debt priority:low
+query: status:done type:tech-debt priority:low
 created: 2026-11-06
 updated: 2026-11-06
 specs:
   - docs/specs/workout-session.md
 adrs:
   - docs/adr/0004-state-management-riverpod.md
-spec_commit: e476b86635d150c51adae97d6ffdedb7dfcf72fb
+spec_commit: affe293f73028a5a64fb98afaaab9d525f4ef2c8
 entry_points:
   - lib/features/session/session_screen.dart
 ---
@@ -55,3 +55,14 @@ TASK-0017/0018 were fixing.
 Low — pure polish; batch it with the next emulator-testing UX round (the
 TASK-0019/0020/0021 session-screen work touches the same AppBar area, so it
 is a natural ride-along).
+
+## Resolution (2026-11-06)
+
+Done as part of TASK-0020's session-screen redesign: the in-workout
+reorder toggle now uses `Icon(reorderMode ? Icons.check : Icons.reorder)`
+(`lib/features/session/session_screen.dart`), matching the plan actions
+sheet, the plan exercise toggle and the pre-start screen. The session-screen
+widget test pins the icon (`sessionReorderToggle` asserts `Icons.reorder`).
+The icon is still enforced only by per-site comments/tests — the optional
+shared constant was not introduced (no further drift observed; reopen a
+task if a new reorder entry appears).
