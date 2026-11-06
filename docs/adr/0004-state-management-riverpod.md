@@ -104,4 +104,13 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   interface) and `providers.dart` (service provider). Feature code depends
   only on the interface; the MethodChannel lives entirely in
   `lib/services/`.
-- `lib/features/history/` — pending (TASK-0003).
+- `lib/features/history/` — history views (implemented, TASK-0003):
+  `history_screen.dart` (the History tab: calendar + chronological list),
+  `day_sessions_screen.dart` (`/history/day/:date`),
+  `session_detail_screen.dart` (`/history/session/:id`),
+  `providers/history_providers.dart` (history overview stream of
+  [SessionDetailSummary] DTOs), `models/history_models.dart` (day
+  grouping/formatting helpers), `widgets/` (calendar, session tile,
+  read-only detail cards), and `history_routes.dart` (route paths).
+  Running sessions are continued/ended through the session feature's
+  `SessionController` (repository + foreground-service stop).

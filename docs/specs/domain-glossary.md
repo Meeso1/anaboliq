@@ -29,7 +29,8 @@ domain-wide rules that individual feature specs rely on.
   embeddable `ExercisePickerSheet`), `widgets/exercise_create_form.dart`,
   `widgets/tracking_kind_label.dart`, `models/exercise_summary.dart`.
 - `lib/main.dart` / `lib/app.dart` — app bootstrap and navigation shell
-  (placeholder screens; real screens are TASK-0001/TASK-0003).
+  (Plans · History tabs; the plans screen is TASK-0001, the history views
+  TASK-0003).
 
 ## Glossary
 

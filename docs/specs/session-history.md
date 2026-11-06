@@ -1,7 +1,7 @@
 ---
 title: Session History
 status: draft
-updated: 2026-11-05
+updated: 2026-11-06
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
@@ -19,10 +19,32 @@ tracking will build on it later.
 
 ## Code Entry Points
 
-- `lib/data/repositories/sessions_repository.dart` — `watchSessions()` stream
-  and session detail queries backing the history views.
-- The history screens (calendar/list/detail) are TASK-0003 (not yet
-  implemented).
+- `lib/features/history/history_screen.dart` — the History tab
+  (`/history`, ADR-0005): a month calendar marking the days with sessions
+  above the chronological session list.
+- `lib/features/history/widgets/history_calendar.dart` — the calendar
+  widget (hand-rolled month grid; day markers derived from the sessions of
+  the watched overview).
+- `lib/features/history/widgets/session_tile.dart` — the session row used by
+  the list and the day view (date, plan name, performed exercises, total
+  time; running sessions carry Continue/End).
+- `lib/features/history/day_sessions_screen.dart` — the day view
+  (`/history/day/:date`, pushed outside the shell per ADR-0005).
+- `lib/features/history/session_detail_screen.dart` — the session detail
+  view (`/history/session/:id`, pushed outside the shell): date, plan name,
+  performed exercises with their sets (planned vs actual values and
+  statuses), total time; read-only except for a running session's
+  Continue/End actions.
+- `lib/features/history/history_routes.dart` — the history route paths and
+  the `yyyy-MM-dd` day parameter helpers.
+- `lib/features/history/providers/history_providers.dart` — the
+  `historyOverview` stream ([SessionDetailSummary] DTOs, TASK-0010
+  convention) behind the calendar, list, and day views.
+- `lib/features/history/models/history_models.dart` — local-day
+  grouping/formatting helpers and total-time formatting (ADR-0002 rule 4).
+- `lib/data/repositories/sessions_repository.dart` — `watchSessionHistory()`
+  (all non-deleted sessions newest-first, performed exercises + sets joined)
+  and the session detail queries backing the history views.
 
 ## User Flows & Behavior
 

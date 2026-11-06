@@ -61,8 +61,22 @@ status: accepted
 ## Code Entry Points
 
 - `lib/app.dart` — go_router `ShellRoute` with the Plans · History bottom-nav
-  tabs; the Plans tab is the real plan screen (TASK-0001), History remains a
-  placeholder (TASK-0003).
+  tabs; the Plans tab is the real plan screen (TASK-0001) and the History tab
+  the real calendar/list history screen (TASK-0003). The history day view
+  (`/history/day/:date`) and session detail view (`/history/session/:id`) are
+  pushed OUTSIDE the shell like the session flow (TASK-0003) — no bottom
+  navigation, back returns to the history tab.
+- `lib/features/history/history_screen.dart` — the History tab (TASK-0003):
+  month calendar marking the days with sessions (selecting a day navigates to
+  `/history/day/:date`) above the chronological session list; running
+  sessions carry Continue/End actions.
+- `lib/features/history/day_sessions_screen.dart` — the day view; all
+  sessions that started on one local calendar day.
+- `lib/features/history/session_detail_screen.dart` — the session detail
+  view; read-only snapshot rendering, with Continue/End for a running
+  session.
+- `lib/features/history/history_routes.dart` — the history route paths and
+  day-key parameter helpers (TASK-0003).
 - `lib/features/exercises/widgets/exercise_picker.dart` — `showExercisePicker`
   / `ExercisePickerSheet`, the route-agnostic add-exercise picker used from
   the plan screen (no Exercises tab; library management lives inside this
