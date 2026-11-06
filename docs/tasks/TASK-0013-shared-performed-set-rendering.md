@@ -1,7 +1,7 @@
 ---
 id: TASK-0013
 title: Extract shared performed-set rendering and display-ticker boilerplate
-query: status:open type:tech-debt priority:low
+query: status:done type:tech-debt priority:low
 created: 2026-11-06
 updated: 2026-11-06
 specs:
@@ -9,12 +9,17 @@ specs:
   - docs/specs/session-history.md
 adrs:
   - docs/adr/0004-state-management-riverpod.md
-spec_commit: ec081ea3f895d9395c6517634d2e5b925dfd6307
+spec_commit: dcad0dbefb4743f4e00c6ca9c6cb9ff5d7ce2a3d
 entry_points:
+  - lib/features/shared/widgets/performed_set_label.dart
+  - lib/features/shared/widgets/per_second_display_ticker.dart
   - lib/features/session/widgets/performed_exercise_card.dart
   - lib/features/history/widgets/session_detail_exercise_card.dart
   - lib/features/session/session_screen.dart
   - lib/features/history/history_screen.dart
+  - lib/features/history/day_sessions_screen.dart
+  - lib/features/history/session_detail_screen.dart
+  - test/helpers.dart
 ---
 
 # TASK-0013: Extract shared performed-set rendering and display-ticker boilerplate
@@ -76,3 +81,44 @@ render the same domain data with parallel, hand-maintained code.
 Low. Tackle before the next feature that renders performed sets or live
 times (first candidates: TASK-0007 trend analysis, any set-editor rework);
 otherwise the duplication grows by one copy per screen.
+
+## Notes / Resolution
+
+Resolved 2026-11-06 as a pure refactor — no behavior change, all
+pre-existing tests pass unchanged:
+
+1. **Shared performed-set rendering** → new
+   `lib/features/shared/widgets/performed_set_label.dart`:
+   `PerformedSetStatusChip` (Done/Skipped/Pending chip) and
+   `performedSetValueLabel()` (planned/actual label per `TrackingKind`,
+   including the `_fmt` whole-number formatting). Both the interactive
+   session card and the read-only history detail card consume it; the
+   interactive vs read-only differences (tap handlers, Done/Skip buttons,
+   countdown controls) stay in the cards. The location follows ADR-0004's
+   feature-folder layout: `features/shared/` holds cross-feature UI helpers
+   with no feature state (added to ADR-0004's Code Entry Points); it takes
+   the `PerformedSetSummary` DTO, consistent with the DTO convention
+   (TASK-0010) — no drift rows, no database access.
+2. **Display ticker** → new
+   `lib/features/shared/widgets/per_second_display_ticker.dart`: the
+   `PerSecondDisplayTicker` mixin on `State` (`Timer.periodic` 1 s +
+   mounted `setState`, cancelled on dispose). Used by `session_screen.dart`,
+   `history_screen.dart`, `day_sessions_screen.dart` and
+   `session_detail_screen.dart`, replacing the four hand-rolled copies.
+   The bounded-pump test convention (never `pumpAndSettle` a ticking
+   screen; unmount the tree to cancel the ticker before the test ends) is
+   documented in `test/helpers.dart` next to the new
+   `settleTickingScreens()` helper; the pre-existing per-file `settle`
+   helpers in the feature tests remain unchanged.
+3. **`watchSessions()` decision: kept.** It has no lib consumers anymore,
+   but it is a small, documented, generic repository read covered by two
+   repository tests; `watchSessionHistory()` superseded it only for the
+   history UI. Removing it would delete a passing test (this refactor
+   keeps all pre-existing tests unchanged), and a bare session-row stream
+   is a plausible fit for TASK-0007 (trend analysis). Revisit removal if it
+   is still unconsumed when TASK-0007 lands.
+4. New unit tests pin the extracted helpers:
+   `test/features/shared/performed_set_label_test.dart` (label format
+   contract across all three tracking kinds) and
+   `test/features/shared/per_second_display_ticker_test.dart` (rebuilds
+   once per elapsed second, cancelled on dispose).
