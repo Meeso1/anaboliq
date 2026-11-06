@@ -15,7 +15,7 @@ adrs:
   - docs/adr/0003-native-foreground-service-timer.md
   - docs/adr/0004-state-management-riverpod.md
   - docs/adr/0005-navigation-shell.md
-spec_commit: 82eafaa0546706f3c15baaf44c5248d94100211d
+spec_commit: ec081ea3f895d9395c6517634d2e5b925dfd6307
 entry_points:
   - lib/features/session/session_screen.dart
   - lib/features/session/session_start_screen.dart
@@ -131,3 +131,8 @@ clean, `flutter test` 56/56 passing (46 pre-existing + 10 new), and
   "Workout in progress — Continue" banner while one runs.
 - Pre-start screen replaces itself with the in-workout route after
   "Start session", so back navigation cannot return to it.
+- **Bug fix landed during TASK-0003 (2026-11-06):** `endSession` originally
+  flipped every `pending` row in the whole `performed_sets` table to
+  `skipped`, leaking into other sessions; the update is now scoped to the
+  ended session's own performed exercises (regression test added in
+  `test/data/sessions_repository_test.dart`).
