@@ -1,7 +1,7 @@
 ---
 id: TASK-0018
 title: Explicit reorder mode for exercises on the start-workout (pre-start) screen
-query: status:open type:feature priority:medium
+query: status:done type:feature priority:medium
 created: 2026-11-06
 updated: 2026-11-06
 specs:
@@ -9,7 +9,7 @@ specs:
 adrs:
   - docs/adr/0004-state-management-riverpod.md
   - docs/adr/0005-navigation-shell.md
-spec_commit: dcad0dbefb4743f4e00c6ca9c6cb9ff5d7ce2a3d
+spec_commit: e476b86635d150c51adae97d6ffdedb7dfcf72fb
 entry_points:
   - lib/features/session/session_start_screen.dart
   - lib/features/session/providers/session_providers.dart
@@ -28,15 +28,27 @@ plan screen's reorder mode (same icon, see TASK-0017).
 
 ## Scope & Acceptance Criteria
 
-- [ ] Start-workout screen has an explicit reorder-mode toggle (same reorder
+- [x] Start-workout screen has an explicit reorder-mode toggle (same reorder
       icon as the plan screen per TASK-0017); drag-to-reorder is only active
       in that mode.
-- [ ] Reordering there only changes the session's performed-exercise order,
+- [x] Reordering there only changes the session's performed-exercise order,
       never the plan.
-- [ ] Widget test: toggle enables reorder; a drag reorder updates the
+- [x] Widget test: toggle enables reorder; a drag reorder updates the
       session's performed order and leaves the plan unchanged.
 
 ## Notes / Resolution
 
 - Uses the same deprecated `onReorder` workaround as TASK-0001/TASK-0002
   (TASK-0012 tracks the eventual migration).
+- Resolved 2026-11-06: TASK-0002 already had the explicit reorder-mode toggle
+  (`preStartReorderToggle`/`preStartReorderDone`, drag handles only inside
+  the mode, order applied to the session snapshot at start via
+  `orderedPlannedExerciseIds`); the missing piece was the TASK-0017 icon
+  convention — the app-bar toggle used `Icons.swap_vert` and is now
+  `Icons.reorder` like the plan screen's reorder entries, so the mode is
+  discoverable as "the reorder entry" everywhere.
+- New widget tests in `test/features/session/session_start_screen_test.dart`
+  (shared `dragBelow` helper, TASK-0011): toggle enables/disables the mode
+  (drag handles appear, remove buttons hidden) and a drag reorder becomes
+  the persisted performed order while the plan's planned order stays
+  unchanged.
