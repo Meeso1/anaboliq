@@ -1,7 +1,7 @@
 ---
 title: Workout Plans (Create & Edit)
 status: draft
-updated: 2026-11-06
+updated: 2026-11-07
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
@@ -40,11 +40,18 @@ starting a session (see [workout-session.md](workout-session.md)).
   `planned_exercise_tile.dart` (compact summary: exercise name + set count
   only, TASK-0014), `planned_exercise_reorder_list.dart`,
   `set_editor_sheet.dart` (opens automatically after adding an exercise,
-  TASK-0015), `plan_name_dialog.dart`, `confirm_delete_dialog.dart`.
-- `lib/features/plans/models/planned_set_defaults.dart` —
-  `defaultPlannedSetInput(trackingKind)`, the single source of the default
-  values a new planned set starts with (TASK-0015; TASK-0016 replaces its
-  body with last-performed values).
+  TASK-0015; its own "Add set" action stages new sets from the same shared
+  defaults, TASK-0023), `plan_name_dialog.dart`, `confirm_delete_dialog.dart`.
+- `lib/features/plans/models/planned_set_defaults.dart` — the pure default
+  derivation for new planned sets (TASK-0015/0016):
+  `defaultPlannedSetInputFromHistory(trackingKind, lastPerformed)` maps the
+  last performed values onto the fields of the tracking kind and falls back
+  to the fixed `defaultPlannedSetInput(trackingKind)` (8 reps @ 0 kg / 60 s
+  / 1000 m) when there is no history. The repository lookup behind
+  `lastPerformed` is `SessionsRepository.getLatestPerformedValues`
+  (workout-session.md); the controller exposes the combination as
+  `PlansController.defaultPlannedSetInputFor`, the one entry point both
+  consumption paths share (TASK-0016/0023).
 - `lib/features/session/session_placeholder.dart` — `startWorkoutRoute`
   (`/session/new`), the pushed route outside the shell opened by the
   plan screen's start-workout button (session behavior is TASK-0002).
@@ -88,9 +95,24 @@ starting a session (see [workout-session.md](workout-session.md)).
   [domain-glossary.md](domain-glossary.md)) or create a custom one (name,
   description, tracking kind, optional metadata such as trained muscle or
   color), which can then be reused in other plans.
-- A newly added planned exercise starts with exactly one planned set carrying
-  default values per tracking kind, and its set editor opens right away so
-  the defaults can be adjusted (TASK-0015).
+- A newly added planned exercise starts with exactly one planned set
+  carrying default values, and its set editor opens right away so the
+  defaults can be adjusted (TASK-0015). The default values are **last
+  performed values** (TASK-0016): the most recent session — by
+  `started_at`, any status (running, completed, ended), non-deleted — that
+  contains a **done** performed set of the exercise contributes that
+  session's done set that comes last in performed order; its actual values
+  are used, falling back to that set's planned values where nothing was
+  logged. Skipped and pending sets never qualify, so a newer session whose
+  sets were all skipped does not shadow an older session's done sets.
+  Exercises with no such history fall back to the fixed defaults (8 reps @
+  0 kg / 60 s / 1000 m, TASK-0015). The user sees and can edit the
+  pre-filled values before saving.
+- The same last-performed default applies when adding a set inside the set
+  editor (TASK-0023): the editor's "Add set" stages the new set pre-filled
+  from the same history-aware default of the exercise being edited — one
+  source of new-set values, not one for the add-exercise flow and another
+  for the editor.
 - The user can edit an exercise: number of sets, reps or duration, weight, and
   similar per-exercise configuration.
 - The user can delete an exercise; deletion requires confirmation and is soft.
