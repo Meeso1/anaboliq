@@ -1,13 +1,13 @@
 ---
 id: TASK-0008
 title: Define scope of location-based features
-query: status:open type:requirement priority:low
+query: status:done type:requirement priority:low
 created: 2026-11-06
 updated: 2026-11-06
 specs:
   - docs/specs/domain-glossary.md
 adrs: []
-spec_commit: 6d4311ce2e1f2077a3f849d25414c817c3a0c095
+spec_commit: dee564c26b394ff7362beb2ae5ff5f065ca2c79d
 entry_points:
   - lib/main.dart
 ---
@@ -28,3 +28,9 @@ spec defines any location-based feature yet.
 ## Notes / Resolution
 
 - Low priority; decide before any permission is added to the manifest.
+- **Decided (2026-11-06, product decision):** location is **out of scope for
+  the first releases** — no location-based feature is spec'd, no location
+  permissions are in the manifest, and the mention was removed from
+  `AGENTS.md` (commit dee564c). If a location feature is ever proposed, reopen
+  this task and write the spec (permissions, when location is recorded, how
+  it is stored) before touching the manifest.
