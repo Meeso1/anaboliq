@@ -91,8 +91,10 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
 - `lib/features/plans/` — plan management screen (implemented; TASK-0001):
   `plans_screen.dart`, `providers/plans_providers.dart` (plans list, selected
   plan, mutation controller), `models/plan_summary.dart` + `plan_detail.dart`
-  (feature-layer DTOs), `widgets/` (carousel, planned exercise tiles,
-  reorder lists, set editor sheet, name/delete dialogs).
+  (feature-layer DTOs) + `models/planned_set_defaults.dart` (single source of
+  new-set defaults, TASK-0015), `widgets/` (compact carousel with long-press
+  plan actions sheet, name + set-count planned exercise tiles, reorder lists,
+  set editor sheet, name/delete dialogs — TASK-0014/0015/0017/0022).
 - `lib/features/session/` — in-workout flow (implemented, TASK-0002):
   `session_start_screen.dart` (pre-start adjustments),
   `session_screen.dart` (in-workout), `providers/session_providers.dart`

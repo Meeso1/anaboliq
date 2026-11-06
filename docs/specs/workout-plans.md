@@ -1,7 +1,7 @@
 ---
 title: Workout Plans (Create & Edit)
 status: draft
-updated: 2026-11-05
+updated: 2026-11-06
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
@@ -34,10 +34,17 @@ starting a session (see [workout-session.md](workout-session.md)).
   selected-plan state and the plan mutation controller.
 - `lib/features/plans/models/plan_summary.dart`, `plan_detail.dart` —
   feature-layer DTOs (ADR-0004: providers never expose drift row types).
-- `lib/features/plans/widgets/` — `plan_carousel.dart` (carousel + plan
-  reorder list), `planned_exercise_tile.dart`,
-  `planned_exercise_reorder_list.dart`, `set_editor_sheet.dart`,
-  `plan_name_dialog.dart`, `confirm_delete_dialog.dart`.
+- `lib/features/plans/widgets/` — `plan_carousel.dart` (compact plan
+  panels — rename/reorder/delete live behind a long-press on the plan name
+  via `plan_actions_sheet.dart`, TASK-0022 — plus the plan reorder list),
+  `planned_exercise_tile.dart` (compact summary: exercise name + set count
+  only, TASK-0014), `planned_exercise_reorder_list.dart`,
+  `set_editor_sheet.dart` (opens automatically after adding an exercise,
+  TASK-0015), `plan_name_dialog.dart`, `confirm_delete_dialog.dart`.
+- `lib/features/plans/models/planned_set_defaults.dart` —
+  `defaultPlannedSetInput(trackingKind)`, the single source of the default
+  values a new planned set starts with (TASK-0015; TASK-0016 replaces its
+  body with last-performed values).
 - `lib/features/session/session_placeholder.dart` — `startWorkoutRoute`
   (`/session/new`), the pushed route outside the shell opened by the
   plan screen's start-workout button (session behavior is TASK-0002).
@@ -60,6 +67,10 @@ starting a session (see [workout-session.md](workout-session.md)).
 - The user can create a new plan. A new plan starts empty; exercises are added
   afterwards.
 - The user can rename a plan.
+- Secondary plan actions — rename, the reorder-mode entry, delete — are
+  reached through a long-press on the plan name in the carousel; creating a
+  plan, selecting a plan and starting a workout stay directly reachable on
+  the screen surface (TASK-0022).
 - The user can reorder plans. Reordering is an explicit action (e.g. via a
   dedicated edit/reorder mode), not free drag-and-drop, so plans cannot be
   reordered accidentally.
@@ -68,18 +79,25 @@ starting a session (see [workout-session.md](workout-session.md)).
 
 ### Managing exercises within a plan
 
-- The plan's exercises are listed in order.
+- The plan's exercises are listed in order. Each entry shows a compact
+  summary — the exercise name and its set count (e.g. "Bench press · 3
+  sets"); the tracking kind and per-set values stay in the set editor
+  (TASK-0014).
 - The user can add an exercise via a button at the bottom of the exercise list:
   they pick a previously defined **exercise** (see
   [domain-glossary.md](domain-glossary.md)) or create a custom one (name,
   description, tracking kind, optional metadata such as trained muscle or
   color), which can then be reused in other plans.
+- A newly added planned exercise starts with exactly one planned set carrying
+  default values per tracking kind, and its set editor opens right away so
+  the defaults can be adjusted (TASK-0015).
 - The user can edit an exercise: number of sets, reps or duration, weight, and
   similar per-exercise configuration.
 - The user can delete an exercise; deletion requires confirmation and is soft.
 - The user can reorder exercises via an explicit reorder mode toggled by a
-  button; drag-to-reorder is only active inside that mode to avoid accidental
-  changes.
+  button next to the add-exercise button (both reorder entries share the same
+  reorder icon, TASK-0017); drag-to-reorder is only active inside that mode to
+  avoid accidental changes.
 
 ## Domain Rules & Constraints
 
