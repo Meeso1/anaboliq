@@ -75,4 +75,9 @@ feature code never touches platform channels directly.
   singleton and the repositories.
 - `lib/data/` — `database.dart`, `tables/`, `repositories/` (implemented;
   TASK-0004).
-- `lib/services/` and `lib/features/` — pending (TASK-0001 … TASK-0005).
+- `lib/features/exercises/` — exercise library & picker (implemented;
+  TASK-0005): `providers/exercises_providers.dart` (stream + mutation
+  controller), `models/exercise_summary.dart`, `widgets/` (picker, create
+  form, tracking-kind label).
+- `lib/services/` and the other `lib/features/` folders — pending
+  (TASK-0001 … TASK-0003).

@@ -1,7 +1,7 @@
 ---
 id: TASK-0005
 title: Exercise library (custom exercise definitions)
-query: status:open type:feature priority:high
+query: status:in-progress type:feature priority:high
 created: 2026-11-05
 updated: 2026-11-06
 specs:

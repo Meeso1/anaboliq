@@ -62,4 +62,8 @@ status: accepted
 
 - `lib/app.dart` — go_router `ShellRoute` with the Plans · History bottom-nav
   tabs (placeholder screens until TASK-0001/TASK-0003).
+- `lib/features/exercises/widgets/exercise_picker.dart` — `showExercisePicker`
+  / `ExercisePickerSheet`, the route-agnostic add-exercise picker used from
+  the plan screen (no Exercises tab; library management lives inside this
+  flow — implemented, TASK-0005).
 - Session routes pushed outside the shell are pending (TASK-0002, TASK-0003).

@@ -23,6 +23,10 @@ starting a session (see [workout-session.md](workout-session.md)).
   `watch()` streams).
 - `lib/data/tables/plans.dart`, `planned_exercises.dart`, `planned_sets.dart`,
   `exercises.dart` — the underlying drift tables (ADR-0002).
+- `lib/features/exercises/widgets/exercise_picker.dart` — `showExercisePicker`
+  / `ExercisePickerSheet`, the route-agnostic add-exercise flow used from the
+  plan screen (ADR-0005: no Exercises tab; library management — soft delete —
+  lives inside this picker flow).
 - The plan screen itself is TASK-0001 (not yet implemented).
 
 ## User Flows & Behavior

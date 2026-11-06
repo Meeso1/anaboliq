@@ -33,6 +33,11 @@ class ExercisesRepository {
   }
 
   /// Creates a new (immutable) exercise definition.
+  ///
+  /// Throws [ArgumentError] if [name] is empty or only whitespace — an
+  /// exercise name is required (domain-glossary.md). There is intentionally
+  /// no update method: exercises are immutable, any change is copy-based
+  /// (create a new exercise) per domain-glossary.md and ADR-0002.
   Future<Exercise> createExercise({
     required String name,
     required TrackingKind trackingKind,
@@ -40,11 +45,16 @@ class ExercisesRepository {
     String? muscleArea,
     int? color,
   }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'must be non-empty');
+    }
+    name = trimmed;
     final id = _uuid.v4();
     await _db.into(_db.exercises).insert(
           ExercisesCompanion(
             id: Value(id),
-            name: Value(name),
+            name: Value(trimmed),
             description: Value(description),
             trackingKind: Value(trackingKind),
             muscleArea: Value(muscleArea),
@@ -53,7 +63,7 @@ class ExercisesRepository {
         );
     return Exercise(
       id: id,
-      name: name,
+      name: trimmed,
       description: description,
       trackingKind: trackingKind,
       muscleArea: muscleArea,

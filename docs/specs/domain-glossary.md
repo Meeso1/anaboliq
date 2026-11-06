@@ -23,6 +23,11 @@ domain-wide rules that individual feature specs rely on.
 - `lib/data/repositories/*.dart` — plans, exercises, and sessions
   repositories; the only places that touch the database (ADR-0004 layering
   rule).
+- `lib/features/exercises/` — exercise library & picker (TASK-0005):
+  `providers/exercises_providers.dart` (reactive library stream + mutation
+  controller), `widgets/exercise_picker.dart` (`showExercisePicker` +
+  embeddable `ExercisePickerSheet`), `widgets/exercise_create_form.dart`,
+  `widgets/tracking_kind_label.dart`, `models/exercise_summary.dart`.
 - `lib/main.dart` / `lib/app.dart` — app bootstrap and navigation shell
   (placeholder screens; real screens are TASK-0001/TASK-0003).
 
