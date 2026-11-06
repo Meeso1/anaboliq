@@ -25,7 +25,6 @@ progress tracking over time (not just logging individual sessions).
   app is backgrounded or the screen is locked. This requires the timer to be
   driven by a native Android foreground service, not by a Dart-side timer
   that can be suspended by the OS.
-- The app may access **location data** for some features.
 - Must be buildable as an installable **APK** for local sideloading (no Play
   Store distribution planned at this stage).
 
