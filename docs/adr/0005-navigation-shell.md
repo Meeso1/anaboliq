@@ -86,14 +86,16 @@ status: accepted
   (`/session/:id/summary`), pushed OUTSIDE the shell: the pre-start screen is
   entered by the plan screen's start-workout button and the summary by the
   in-workout screen's Finish action (implemented, TASK-0002; summary route
-  wired in TASK-0020).
+  wired in TASK-0020, summary content and save-to-plan toggle in
+  TASK-0021 — finishing from the summary exits to `/history`).
 - `lib/features/session/session_start_screen.dart` — the pre-start
   adjustment view behind `/session/new`; on "Start session" it is replaced
   by the in-workout route so back never returns to it.
 - `lib/features/session/session_screen.dart` — the in-workout screen
   (`/session/:id`); a running session's End action navigates back to the
   plans tab, and its Finish action leads to the session summary route
-  (`/session/:id/summary`, content TASK-0021).
+  (`/session/:id/summary` — implemented in TASK-0021: content plus the
+  save-to-plan toggle; finishing exits to `/history`).
 - `lib/app.dart` — the cold-start redirect: the router's `redirect` hook
   checks once per router lifetime for a running session and lands on
   `/session/:id`. The "Workout in progress — Continue" banner lives in

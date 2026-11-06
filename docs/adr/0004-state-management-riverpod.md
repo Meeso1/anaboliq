@@ -99,7 +99,8 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   redesign in TASK-0020): `session_start_screen.dart` (pre-start
   adjustments), `session_screen.dart` (in-workout, horizontal pager with one
   page per performed exercise), `session_summary_screen.dart`
-  (`/session/:id/summary`, reached via Finish; content TASK-0021),
+  (`/session/:id/summary`, reached via Finish; content and the save-to-plan
+  toggle implemented in TASK-0021),
   `providers/session_providers.dart` (session detail + running-session
   streams, `SessionController`, and the pager's current-page notifier),
   `models/session_models.dart` (feature-layer DTOs), `widgets/`

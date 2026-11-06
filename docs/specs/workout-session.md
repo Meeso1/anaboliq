@@ -46,8 +46,11 @@ the session can be ended early, recording not-done work as skipped.
   page: the exercise with its ordered set rows and their inline
   actual-value input fields plus countdown controls.
 - `lib/features/session/session_summary_screen.dart` — the post-session
-  summary view (`/session/:id/summary`, reached via Finish); route and
-  navigation entry wired by TASK-0020, content by TASK-0021.
+  summary view (`/session/:id/summary`, reached via Finish): the plan-name
+  snapshot, the total elapsed time, the exercise/set counts, one read-only
+  card per performed exercise, and the "Save changes to plan" toggle above
+  the finish action (route and navigation entry wired by TASK-0020, content
+  and toggle implemented by TASK-0021).
 - `lib/features/session/providers/session_providers.dart` — session detail
   stream, running-session stream, `SessionController` and the pager's
   current-page notifier (ADR-0004 intent layer; wires the repository and
@@ -112,8 +115,14 @@ the session can be ended early, recording not-done work as skipped.
     small, non-intrusive action (text button in the app bar).
   - When every set is resolved (done or skipped), the bottom bar shows the
     prominent **Finish** action. It navigates to the session summary
-    (`/session/:id/summary`), from which the session is completed or ended
-    (summary content: TASK-0021).
+    (`/session/:id/summary`), from which the session is completed or ended:
+    a "Save changes to plan" switch sits directly above the finish action —
+    ON completes the session with save-back to the plan, OFF ends it without
+    saving. The session stays running on the summary screen; it becomes
+    completed/ended (with `finished_at` set) only when the finish action is
+    pressed, so back navigation still returns to the workout. Either way the
+    foreground service stops and the app leaves the session flow for
+    history, where the session now shows with its final status (TASK-0021).
 
 ### Session persistence
 
@@ -130,8 +139,9 @@ the session can be ended early, recording not-done work as skipped.
 
 - The completion decision is reached through the session summary: when no set
   is pending anymore, the workout's prominent Finish action opens
-  `/session/:id/summary`, and the session is completed (or ended) from there
-  (TASK-0021).
+  `/session/:id/summary`, where the "Save changes to plan" switch (default
+  ON) decides the outcome (TASK-0021): completing means pressing the finish
+  action with the switch on.
 - When the workout is complete, the user saves the session, marking it
   **completed**.
 - Saving records the session in history and updates the source plan with the
@@ -145,7 +155,9 @@ the session can be ended early, recording not-done work as skipped.
 ### Ending a session without completing
 
 - The user can end a running session at any point instead of completing it,
-  marking it **ended**.
+  marking it **ended** — from the in-workout app bar action, from history, or
+  via the summary's save-to-plan switch turned off ("Finish without
+  saving").
 - Ending records the session in history with all not-done exercises/sets
   marked as skipped.
 - Ending does not update the plan (not-done exercises are not written back).
