@@ -13,6 +13,7 @@ import 'features/plans/plans_screen.dart';
 import 'features/session/session_routes.dart';
 import 'features/session/session_screen.dart';
 import 'features/session/session_start_screen.dart';
+import 'features/session/session_summary_screen.dart';
 
 part 'app.g.dart';
 
@@ -63,7 +64,9 @@ GoRouter router(Ref ref) {
         return null;
       }
       coldStartChecked = true;
-      final running = await ref.read(sessionsRepositoryProvider).getRunningSession();
+      final running = await ref
+          .read(sessionsRepositoryProvider)
+          .getRunningSession();
       if (running != null) {
         return sessionPath(running.id);
       }
@@ -87,6 +90,13 @@ GoRouter router(Ref ref) {
         builder: (context, state) =>
             SessionScreen(sessionId: state.pathParameters['id']!),
       ),
+      // Post-session summary, reached via the in-workout screen's Finish
+      // action (route wired in TASK-0020; content in TASK-0021).
+      GoRoute(
+        path: sessionSummaryRoute,
+        builder: (context, state) =>
+            SessionSummaryScreen(sessionId: state.pathParameters['id']!),
+      ),
       // History day & detail views are pushed OUTSIDE the shell (ADR-0005).
       GoRoute(
         path: historyDayRoute,
@@ -102,10 +112,8 @@ GoRouter router(Ref ref) {
             SessionDetailScreen(sessionId: state.pathParameters['id']!),
       ),
       ShellRoute(
-        builder: (context, state, child) => _NavigationShell(
-          location: state.matchedLocation,
-          child: child,
-        ),
+        builder: (context, state, child) =>
+            _NavigationShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(
             path: _plansPath,

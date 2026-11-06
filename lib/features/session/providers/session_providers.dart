@@ -17,7 +17,10 @@ Stream<SessionDetailSummary?> sessionDetail(Ref ref, String sessionId) {
   return ref
       .watch(sessionsRepositoryProvider)
       .watchSessionDetail(sessionId)
-      .map((detail) => detail == null ? null : SessionDetailSummary.fromRepository(detail));
+      .map(
+        (detail) =>
+            detail == null ? null : SessionDetailSummary.fromRepository(detail),
+      );
 }
 
 /// Live stream of the newest running session (or none) — drives the
@@ -28,7 +31,9 @@ Stream<SessionSummary?> runningSession(Ref ref) {
   return ref
       .watch(sessionsRepositoryProvider)
       .watchRunningSession()
-      .map((session) => session == null ? null : SessionSummary.fromRow(session));
+      .map(
+        (session) => session == null ? null : SessionSummary.fromRow(session),
+      );
 }
 
 /// Intent-forwarding layer for the in-workout flow (ADR-0004): widgets are
@@ -43,12 +48,30 @@ SessionController sessionController(Ref ref) {
   );
 }
 
+/// Current page (index into the session detail's performed-exercise list) of
+/// the in-workout pager (TASK-0020).
+///
+/// Tracked here — outside the widget — so the index survives the session
+/// detail stream's re-emissions (every set edit/persist re-emits) and the
+/// per-second display ticker rebuilds: the pager, the top progress dots and
+/// the bottom Done/Skip bar (which acts on the current page's first pending
+/// set) all read the same index. Auto-disposes with the in-workout screen,
+/// so re-entering a session starts at page 0.
+@riverpod
+class SessionCurrentPage extends _$SessionCurrentPage {
+  @override
+  int build() => 0;
+
+  /// Page-change intent from the pager (swipe) or a progress dot tap.
+  void setPage(int index) => state = index;
+}
+
 class SessionController {
   SessionController({
     required SessionsRepository sessionsRepository,
     required WorkoutTimerService workoutTimer,
-  })  : _repository = sessionsRepository,
-        _timer = workoutTimer;
+  }) : _repository = sessionsRepository,
+       _timer = workoutTimer;
 
   final SessionsRepository _repository;
   final WorkoutTimerService _timer;
@@ -163,9 +186,6 @@ class SessionController {
 
   /// Reorders the session's exercises ([orderedIds] rewritten to performed
   /// positions 0..n). Explicit UI action.
-  Future<void> reorderExercises(
-    String sessionId,
-    List<String> orderedIds,
-  ) =>
+  Future<void> reorderExercises(String sessionId, List<String> orderedIds) =>
       _repository.reorderPerformedExercises(sessionId, orderedIds);
 }

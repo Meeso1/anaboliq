@@ -6,15 +6,15 @@ import '../../session/models/session_models.dart';
 
 /// Shared rendering of one performed set's planned/actual value label and
 /// resolution-status chip (TASK-0013): consumed identically by the
-/// interactive in-workout card
-/// (`features/session/widgets/performed_exercise_card.dart`) and the
+/// interactive in-workout exercise page
+/// (`features/session/widgets/performed_exercise_page.dart`) and the
 /// read-only history detail card
 /// (`features/history/widgets/session_detail_exercise_card.dart`) so the
 /// two views cannot drift apart when the value format changes (e.g. units).
 ///
 /// Pure, dumb rendering per ADR-0004 — no state, no providers, no database
-/// access. The interactive vs read-only differences (tap handlers, Done and
-/// Skip buttons, countdown controls) stay in the feature cards themselves.
+/// access. The interactive vs read-only differences (inline value fields,
+/// countdown controls) stay in the feature widgets themselves.
 
 /// The set's resolution status as a compact chip: Done (green check),
 /// Skipped, or Pending (grey).
@@ -27,22 +27,20 @@ class PerformedSetStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (status) {
       PerformedSetStatus.done => const Chip(
-          label: Text('Done'),
-          avatar: Icon(Icons.check_circle, size: 16, color: Colors.green),
-          visualDensity: VisualDensity.compact,
-        ),
+        label: Text('Done'),
+        avatar: Icon(Icons.check_circle, size: 16, color: Colors.green),
+        visualDensity: VisualDensity.compact,
+      ),
       PerformedSetStatus.skipped => Chip(
-          label: const Text('Skipped'),
-          visualDensity: VisualDensity.compact,
-          backgroundColor:
-              Theme.of(context).colorScheme.surfaceContainerHighest,
-        ),
+        label: const Text('Skipped'),
+        visualDensity: VisualDensity.compact,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      ),
       PerformedSetStatus.pending => Chip(
-          label: const Text('Pending'),
-          visualDensity: VisualDensity.compact,
-          backgroundColor:
-              Theme.of(context).colorScheme.surfaceContainerHighest,
-        ),
+        label: const Text('Pending'),
+        visualDensity: VisualDensity.compact,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      ),
     };
   }
 }
@@ -88,5 +86,6 @@ String? _actualLabel(PerformedSetSummary set, TrackingKind kind) {
 }
 
 /// `60`, `62.5` — no trailing `.0` for whole kilograms/metres.
-String _fmt(double value) =>
-    value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
+String _fmt(double value) => value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toString();

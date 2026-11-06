@@ -31,21 +31,21 @@ class PerformedSetSummary {
 
   /// Maps a drift row to the UI-facing representation.
   factory PerformedSetSummary.fromRow(PerformedSet row) => PerformedSetSummary(
-        id: row.id,
-        position: row.position,
-        status: row.status,
-        plannedSetId: row.plannedSetId,
-        plannedReps: row.plannedReps,
-        plannedDurationSeconds: row.plannedDurationSeconds,
-        plannedDistance: row.plannedDistance,
-        plannedWeight: row.plannedWeight,
-        actualReps: row.actualReps,
-        actualDurationSeconds: row.actualDurationSeconds,
-        actualDistance: row.actualDistance,
-        actualWeight: row.actualWeight,
-        timerStartedAt: row.timerStartedAt,
-        timerEndsAt: row.timerEndsAt,
-      );
+    id: row.id,
+    position: row.position,
+    status: row.status,
+    plannedSetId: row.plannedSetId,
+    plannedReps: row.plannedReps,
+    plannedDurationSeconds: row.plannedDurationSeconds,
+    plannedDistance: row.plannedDistance,
+    plannedWeight: row.plannedWeight,
+    actualReps: row.actualReps,
+    actualDurationSeconds: row.actualDurationSeconds,
+    actualDistance: row.actualDistance,
+    actualWeight: row.actualWeight,
+    timerStartedAt: row.timerStartedAt,
+    timerEndsAt: row.timerEndsAt,
+  );
 
   /// UUIDv4 primary key of the `performed_sets` row.
   final String id;
@@ -139,14 +139,11 @@ class PerformedExerciseSummary {
   /// True when every set was resolved (done or skipped).
   bool get isResolved =>
       sets.isNotEmpty &&
-      sets.every(
-        (s) => s.status != PerformedSetStatus.pending,
-      );
+      sets.every((s) => s.status != PerformedSetStatus.pending);
 
   /// True when every set is marked done.
-  bool get isDone => sets.isNotEmpty && sets.every(
-        (s) => s.status == PerformedSetStatus.done,
-      );
+  bool get isDone =>
+      sets.isNotEmpty && sets.every((s) => s.status == PerformedSetStatus.done);
 
   /// Number of done sets (for the card subtitle).
   int get doneCount =>
@@ -171,6 +168,26 @@ class SessionDetailSummary {
 
   /// The performed exercises in performed order.
   final List<PerformedExerciseSummary> exercises;
+
+  /// Total performed sets across all exercises.
+  int get totalSetCount =>
+      exercises.fold(0, (count, e) => count + e.sets.length);
+
+  /// Still-pending sets across all exercises — the workout's remaining work.
+  int get pendingSetCount => exercises.fold(
+    0,
+    (count, e) =>
+        count +
+        e.sets.where((s) => s.status == PerformedSetStatus.pending).length,
+  );
+
+  /// True when nothing is pending anymore — the workout's Finish stage
+  /// (TASK-0020): every set is resolved as done or skipped.
+  bool get allSetsResolved => pendingSetCount == 0;
+
+  /// Number of fully resolved exercises (done/skipped throughout) — drives
+  /// the top progress indicator of the in-workout pager.
+  int get resolvedExerciseCount => exercises.where((e) => e.isResolved).length;
 }
 
 /// UI-facing representation of a session's lifecycle record (ADR-0002):
@@ -188,13 +205,13 @@ class SessionSummary {
 
   /// Maps a drift row to the UI-facing representation.
   factory SessionSummary.fromRow(Session row) => SessionSummary(
-        id: row.id,
-        planId: row.planId,
-        planName: row.planNameSnapshot,
-        status: row.status,
-        startedAt: row.startedAt,
-        finishedAt: row.finishedAt,
-      );
+    id: row.id,
+    planId: row.planId,
+    planName: row.planNameSnapshot,
+    status: row.status,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+  );
 
   final String id;
 

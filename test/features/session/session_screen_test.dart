@@ -15,11 +15,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// Widget tests for the in-workout session screen (TASK-0002,
-/// docs/specs/workout-session.md): snapshot rendering, the one-by-one
-/// set-done ordering, skip/add-set, the complete/end lifecycle (with the
-/// ADR-0005 re-entry points — cold-start redirect and the plans banner)
-/// and the foreground-service lifecycle around them.
+/// Widget tests for the in-workout session screen (TASK-0020 pager redesign,
+/// docs/specs/workout-session.md): one page per performed exercise with the
+/// top progress indicator, bottom Done/Skip acting on the current page's
+/// first pending set (one-by-one ordering), inline-editable set values, the
+/// Finish flow entry (stub summary route), the subtle-vs-prominent
+/// end-session placement, the time-based countdown (persisted timestamps +
+/// ADR-0003 foreground service) and the explicit reorder mode (TASK-0024's
+/// shared reorder icon). The lifecycle rules (end-with-skipped, save-back on
+/// complete, snapshot) are unchanged and covered by the repository tests.
 void main() {
   late AppDatabase db;
   late ExercisesRepository exercises;
@@ -68,14 +72,10 @@ void main() {
     return (session, detail);
   }
 
-  /// Pumps a few frames with short durations — enough for async navigation
-  /// and DB round-trips, without waiting on the session screen's periodic
-  /// display ticker (which would make `pumpAndSettle` hang).
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-  }
+  /// Bounded pump loop for the session screen (TASK-0011/0013 convention):
+  /// enough for async navigation and DB round-trips, never `pumpAndSettle` —
+  /// the screen runs a one-second display ticker that would never settle.
+  Future<void> settle(WidgetTester tester) => settleTickingScreens(tester);
 
   /// Pumps the real app (shell + router + session flow) against the
   /// in-memory test database with the fake timer service. Never uses
@@ -96,21 +96,27 @@ void main() {
     await settle(tester);
   }
 
-  /// Opens the confirmation dialog of [buttonKey] and confirms it.
-  Future<void> confirmAction(
-    WidgetTester tester,
-    Key buttonKey,
-    Key confirmKey,
-  ) async {
-    await tester.tap(find.byKey(buttonKey));
+  /// Swipes the in-workout pager to the next exercise with a stepped,
+  /// high-velocity gesture (so the PageView snaps to the next page), then
+  /// runs the bounded pump loop — the page-snap physics and the screen's
+  /// ticker never settle under `pumpAndSettle`.
+  Future<void> swipeToNextExercise(WidgetTester tester, Finder from) async {
+    await tester.fling(from, const Offset(-600, 0), 3000);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Opens the end-session confirmation dialog and confirms it.
+  Future<void> confirmEnd(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('endSessionButton')));
     await tester.pump(const Duration(milliseconds: 300)); // dialog opens
-    await tester.tap(find.byKey(confirmKey));
+    await tester.tap(find.byKey(const Key('endSessionConfirmButton')));
     await tester.pump(const Duration(milliseconds: 300)); // dialog closes
     await settle(tester); // repository writes + navigation
   }
 
-  testWidgets(
-      'cold start with a running session redirects into the in-workout '
+  testWidgets('cold start with a running session redirects into the in-workout '
       'screen and starts the foreground service (ADR-0005)', (tester) async {
     final (session, _) = await seedRunningSession();
 
@@ -124,122 +130,175 @@ void main() {
     await unmountTreeAndDrainTimers(tester);
   });
 
-  testWidgets('renders the session snapshot in performed order',
-      (tester) async {
-    await seedRunningSession();
+  testWidgets('pager renders one page per exercise in performed order', (
+    tester,
+  ) async {
+    final (_, detail) = await seedRunningSession();
+    final bench = detail.exercises.firstWhere(
+      (e) => e.exercise.name == 'Bench press',
+    );
 
     await pumpApp(tester);
 
-    // Plan-name snapshot in the header, elapsed time visible.
+    // Plan-name snapshot and elapsed time in the header, progress
+    // indicator with one dot per exercise ("0/2 done").
     expect(find.text('Push day'), findsOneWidget);
     expect(find.byKey(const Key('sessionElapsedText')), findsOneWidget);
-
-    // Both performed exercises as cards, in performed order.
-    expect(find.byKey(const Key('performedExerciseList')), findsOneWidget);
-    expect(find.text('Bench press'), findsOneWidget);
-    expect(find.text('Plank'), findsOneWidget);
     expect(find.text('0/2 done'), findsOneWidget);
-    expect(find.text('1/1 done'), findsNothing);
+    expect(find.byKey(const Key('sessionProgressDot-0')), findsOneWidget);
+    expect(find.byKey(const Key('sessionProgressDot-1')), findsOneWidget);
 
-    // Sets render as pending with the planned values.
-    expect(find.text('Pending'), findsNWidgets(3));
+    // The first page shows only the bench press and its sets — inline
+    // editable fields prefilled with the planned values.
+    expect(find.text('Bench press'), findsOneWidget);
+    expect(find.text('Plank'), findsNothing);
+    expect(find.text('Pending'), findsNWidgets(2));
     expect(find.textContaining('planned 8 @ 60 kg'), findsOneWidget);
+    expect(find.byKey(Key('setRepsField-${bench.sets[0].id}')), findsOneWidget);
+    expect(
+      find.byKey(Key('setWeightField-${bench.sets[0].id}')),
+      findsOneWidget,
+    );
+
+    // Swipe to the second exercise: one page per exercise.
+    await swipeToNextExercise(tester, find.text('Bench press'));
+
+    expect(find.text('Plank'), findsOneWidget);
+    expect(find.text('Bench press'), findsNothing);
+    expect(find.text('Pending'), findsOneWidget);
     expect(find.textContaining('planned 60 s'), findsOneWidget);
 
     await unmountTreeAndDrainTimers(tester);
   });
 
-  testWidgets('mark sets done one-by-one in order', (tester) async {
+  testWidgets(
+    'bottom Done marks the current page\'s sets done one-by-one in order '
+    '(first pending set)',
+    (tester) async {
+      final (_, detail) = await seedRunningSession();
+
+      await pumpApp(tester);
+
+      // First tap resolves the first pending set; the chip flips to Done and
+      // one pending set remains on the page.
+      await tester.tap(find.byKey(const Key('bottomDoneButton')));
+      await settle(tester);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Done'), findsNWidgets(2)); // chip + bottom button
+
+      // Second tap resolves the second set in order; the exercise counter
+      // advances while the workout still has the plank pending.
+      await tester.tap(find.byKey(const Key('bottomDoneButton')));
+      await settle(tester);
+      expect(find.text('Pending'), findsNothing);
+      expect(find.text('1/2 done'), findsOneWidget);
+
+      // Persisted one-by-one in order (continuous persistence).
+      var persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      expect(
+        persisted.exercises
+            .firstWhere((e) => e.exercise.name == 'Bench press')
+            .sets
+            .map((s) => s.status),
+        [PerformedSetStatus.done, PerformedSetStatus.done],
+      );
+
+      // No pending set on the page anymore → Done/Skip disabled (decided:
+      // disabled, not hidden), but the workout is not finished yet — the
+      // subtle End stays, no Finish button appears.
+      final doneButton = tester.widget<FilledButton>(
+        find.byKey(const Key('bottomDoneButton')),
+      );
+      expect(doneButton.onPressed, isNull);
+      final skipButton = tester.widget<OutlinedButton>(
+        find.byKey(const Key('bottomSkipButton')),
+      );
+      expect(skipButton.onPressed, isNull);
+      expect(find.byKey(const Key('finishSessionButton')), findsNothing);
+      expect(find.byKey(const Key('endSessionButton')), findsOneWidget);
+
+      // The session itself is untouched by the presentation flow.
+      persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      expect(persisted.session.status, SessionStatus.running);
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'any-order exercises: navigating via a progress dot and resolving the '
+    'plank first leaves the bench press pending',
+    (tester) async {
+      final (_, detail) = await seedRunningSession();
+      final plank = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Plank',
+      );
+
+      await pumpApp(tester);
+
+      // Jump to the plank's page via its progress dot.
+      await tester.tap(find.byKey(const Key('sessionProgressDot-1')));
+      await settle(tester);
+      expect(find.text('Plank'), findsOneWidget);
+      expect(find.text('Bench press'), findsNothing);
+
+      // Bottom Done now targets the plank's set — exercises are independent.
+      await tester.tap(find.byKey(const Key('bottomDoneButton')));
+      await settle(tester);
+
+      // The plank page shows its resolved checkmark; its page actions are
+      // disabled; the workout still has the bench press pending.
+      expect(
+        find.byKey(Key('exerciseResolvedIcon-${plank.performedExercise.id}')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('bottomDoneButton')))
+            .onPressed,
+        isNull,
+      );
+      expect(find.text('1/2 done'), findsOneWidget);
+      expect(find.byKey(const Key('finishSessionButton')), findsNothing);
+
+      final persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      expect(
+        persisted.exercises
+            .firstWhere((e) => e.exercise.name == 'Plank')
+            .sets
+            .single
+            .status,
+        PerformedSetStatus.done,
+      );
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets('bottom Skip skips the current page\'s first pending set', (
+    tester,
+  ) async {
     final (_, detail) = await seedRunningSession();
-    final bench = detail.exercises
-        .firstWhere((e) => e.exercise.name == 'Bench press');
-    final firstSet = bench.sets[0].id;
-    final secondSet = bench.sets[1].id;
 
     await pumpApp(tester);
 
-    // Only the first pending set carries the Done button.
-    expect(find.byKey(Key('setDoneButton-$firstSet')), findsOneWidget);
-    expect(find.byKey(Key('setDoneButton-$secondSet')), findsNothing);
-
-    await tester.tap(find.byKey(Key('setDoneButton-$firstSet')));
+    await tester.tap(find.byKey(const Key('bottomSkipButton')));
     await settle(tester);
 
-    // The first set is done, the counter advances, and the Done button
-    // moves to the second set.
-    expect(find.text('1/2 done'), findsOneWidget);
-    expect(find.byKey(Key('setDoneButton-$secondSet')), findsOneWidget);
-    expect(find.byKey(Key('setDoneButton-$firstSet')), findsNothing);
-
-    // The set is persisted as done immediately (continuous persistence).
-    final persisted = await sessions.getSessionDetail(detail.session.id);
-    expect(
-      persisted!.exercises
-          .firstWhere((e) => e.exercise.name == 'Bench press')
-          .sets
-          .first
-          .status,
-      PerformedSetStatus.done,
-    );
-
-    await unmountTreeAndDrainTimers(tester);
-  });
-
-  testWidgets('exercises can be marked done in any order', (tester) async {
-    final (_, detail) = await seedRunningSession();
-    final plank = detail.exercises
-        .firstWhere((e) => e.exercise.name == 'Plank');
-    final plankSet = plank.sets[0].id;
-
-    await pumpApp(tester);
-
-    // The plank (second exercise) can be resolved while the bench press is
-    // still pending — exercises are independent.
-    expect(
-      find.byKey(Key('exerciseResolvedIcon-${plank.performedExercise.id}')),
-      findsNothing,
-    );
-    await tester.scrollUntilVisible(
-      find.byKey(Key('setDoneButton-$plankSet')),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byKey(Key('setDoneButton-$plankSet')));
-    await settle(tester);
-
-    // The plank is fully resolved → its card shows the done checkmark,
-    // while the bench press still shows its pending counter.
-    expect(
-      find.byKey(Key('exerciseResolvedIcon-${plank.performedExercise.id}')),
-      findsOneWidget,
-    );
-    expect(find.text('0/2 done'), findsOneWidget);
-
-    await unmountTreeAndDrainTimers(tester);
-  });
-
-  testWidgets('skip an individual set', (tester) async {
-    final (_, detail) = await seedRunningSession();
-    final bench = detail.exercises
-        .firstWhere((e) => e.exercise.name == 'Bench press');
-    final firstSet = bench.sets[0].id;
-    final secondSet = bench.sets[1].id;
-
-    await pumpApp(tester);
-
-    await tester.tap(find.byKey(Key('setSkipButton-$firstSet')));
-    await settle(tester);
-
-    // The set is skipped and the Done button advances to the next pending
-    // set (skip does not block the one-by-one progression).
+    // The first set is skipped and the Done action advances to the next
+    // pending set (skip does not block the one-by-one progression).
     expect(find.text('Skipped'), findsOneWidget);
-    expect(find.text('Pending'), findsNWidgets(2));
-    expect(find.byKey(Key('setDoneButton-$secondSet')), findsOneWidget);
-
-    final persisted = await sessions.getSessionDetail(detail.session.id);
+    expect(find.text('Pending'), findsOneWidget);
     expect(
-      persisted!.exercises
+      tester
+          .widget<FilledButton>(find.byKey(const Key('bottomDoneButton')))
+          .onPressed,
+      isNotNull,
+    );
+
+    final persisted = (await sessions.getSessionDetail(detail.session.id))!;
+    expect(
+      persisted.exercises
           .firstWhere((e) => e.exercise.name == 'Bench press')
           .sets
           .first
@@ -250,16 +309,18 @@ void main() {
     await unmountTreeAndDrainTimers(tester);
   });
 
-  testWidgets('add a set to a performed exercise', (tester) async {
+  testWidgets('add a set to the exercise on the current page', (tester) async {
     final (_, detail) = await seedRunningSession();
-    final bench = detail.exercises
-        .firstWhere((e) => e.exercise.name == 'Bench press');
+    final bench = detail.exercises.firstWhere(
+      (e) => e.exercise.name == 'Bench press',
+    );
 
     await pumpApp(tester);
 
     expect(find.textContaining('2 set(s)'), findsOneWidget);
-    await tester
-        .tap(find.byKey(Key('addSetButton-${bench.performedExercise.id}')));
+    await tester.tap(
+      find.byKey(Key('addSetButton-${bench.performedExercise.id}')),
+    );
     await settle(tester);
 
     expect(find.textContaining('3 set(s)'), findsOneWidget);
@@ -275,148 +336,324 @@ void main() {
     await unmountTreeAndDrainTimers(tester);
   });
 
-  testWidgets('complete & save: session completed, navigates back to plans, '
-      'foreground service stopped', (tester) async {
+  testWidgets(
+    'inline set editing persists before and after the set is marked done '
+    '(no edit sheet anymore)',
+    (tester) async {
+      final (_, detail) = await seedRunningSession();
+      final bench = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Bench press',
+      );
+      final firstSet = bench.sets[0].id;
+
+      await pumpApp(tester);
+
+      // No edit popup exists in-session anymore; values are edited inline.
+      expect(find.byKey(Key('setEditButton-$firstSet')), findsNothing);
+
+      // Log the actual reps before the set is done (field is prefilled with
+      // the planned 8).
+      await tester.enterText(find.byKey(Key('setRepsField-$firstSet')), '7');
+      await settle(tester);
+      var persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      expect(
+        persisted.exercises
+            .firstWhere((e) => e.exercise.name == 'Bench press')
+            .sets
+            .first
+            .actualReps,
+        7,
+      );
+
+      // Mark the set done, then edit the weight afterwards — editing stays
+      // possible after the set is resolved.
+      await tester.tap(find.byKey(const Key('bottomDoneButton')));
+      await settle(tester);
+      await tester.enterText(
+        find.byKey(Key('setWeightField-$firstSet')),
+        '62.5',
+      );
+      await settle(tester);
+
+      persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      final set = persisted.exercises
+          .firstWhere((e) => e.exercise.name == 'Bench press')
+          .sets
+          .first;
+      expect(set.status, PerformedSetStatus.done);
+      expect(set.actualWeight, 62.5);
+      expect(set.actualReps, 7);
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'time-based countdown: start persists the timestamps and arms the '
+    'native service; cancel clears both (ADR-0003)',
+    (tester) async {
+      final (_, detail) = await seedRunningSession();
+      final plank = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Plank',
+      );
+      final plankSet = plank.sets[0].id;
+
+      await pumpApp(tester);
+
+      // The countdown controls live on the time-based exercise's page.
+      await tester.tap(find.byKey(const Key('sessionProgressDot-1')));
+      await settle(tester);
+
+      await tester.tap(find.byKey(Key('setStartTimerButton-$plankSet')));
+      await settle(tester);
+
+      // Start/end timestamps persisted on the set (source of truth).
+      var persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      final set = persisted.exercises
+          .firstWhere((e) => e.exercise.name == 'Plank')
+          .sets
+          .single;
+      expect(set.timerStartedAt, isNotNull);
+      expect(set.timerEndsAt, isNotNull);
+      expect(set.timerEndsAt! - set.timerStartedAt!, 60 * 1000);
+
+      // The native foreground service was armed with the same end timestamp.
+      expect(timer.calls, contains('showTimer(Plank, ${set.timerEndsAt})'));
+
+      // The remaining time renders from the persisted timestamps.
+      expect(find.byKey(Key('setCountdown-$plankSet')), findsOneWidget);
+
+      // Cancel: timestamps cleared, native countdown disarmed, set pending.
+      await tester.tap(find.byKey(Key('setClearTimerButton-$plankSet')));
+      await settle(tester);
+
+      persisted = (await sessions.getSessionDetail(detail.session.id))!;
+      final cleared = persisted.exercises
+          .firstWhere((e) => e.exercise.name == 'Plank')
+          .sets
+          .single;
+      expect(cleared.timerStartedAt, isNull);
+      expect(cleared.timerEndsAt, isNull);
+      expect(cleared.status, PerformedSetStatus.pending);
+      expect(timer.calls, contains('clearTimer'));
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'end without completing: subtle app-bar action, pending sets become '
+    'skipped, plan untouched, foreground service stopped',
+    (tester) async {
+      final (session, detail) = await seedRunningSession();
+      final bench = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Bench press',
+      );
+
+      await pumpApp(tester);
+
+      // While sets are pending, End is a small text button in the app bar.
+      expect(
+        tester.widget<TextButton>(find.byKey(const Key('endSessionButton'))),
+        isNotNull,
+      );
+
+      // Mark the first set done, leave the rest pending.
+      await tester.tap(find.byKey(const Key('bottomDoneButton')));
+      await settle(tester);
+
+      await confirmEnd(tester);
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      // The session is ended; all not-done sets were marked skipped.
+      final persisted = (await sessions.getSessionDetail(session.id))!;
+      expect(persisted.session.status, SessionStatus.ended);
+      final statuses = persisted.exercises.expand(
+        (e) => e.sets.map((s) => s.status),
+      );
+      expect(statuses, [
+        PerformedSetStatus.done,
+        PerformedSetStatus.skipped,
+        PerformedSetStatus.skipped,
+      ]);
+
+      // Plan untouched by ending.
+      final planDetail = await plans.getPlanDetail(detail.session.planId);
+      final benchPlan = planDetail!.exercises.firstWhere(
+        (e) =>
+            e.plannedExercise.id == bench.performedExercise.plannedExerciseId,
+      );
+      expect(benchPlan.sets, hasLength(2));
+
+      expect(timer.calls.last, 'stopSession');
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets('when everything is resolved the bottom bar shows the prominent '
+      'Finish action, which navigates to the summary route while the '
+      'session keeps running', (tester) async {
     final (session, _) = await seedRunningSession();
 
     await pumpApp(tester);
 
-    await confirmAction(
-      tester,
-      const Key('completeSessionButton'),
-      const Key('completeSessionConfirmButton'),
+    // Resolve all sets: two taps on the bench press page, then the plank.
+    await tester.tap(find.byKey(const Key('bottomDoneButton')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('bottomDoneButton')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('sessionProgressDot-1')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('bottomDoneButton')));
+    await settle(tester);
+
+    // All resolved: the Done/Skip row is replaced by the prominent Finish
+    // button; the subtle End remains available.
+    expect(find.byKey(const Key('bottomDoneButton')), findsNothing);
+    expect(find.byKey(const Key('bottomSkipButton')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('finishSessionButton')))
+          .onPressed,
+      isNotNull,
     );
+    expect(find.byKey(const Key('endSessionButton')), findsOneWidget);
 
-    // Back on the plans tab inside the shell.
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Workout'), findsNothing);
+    // Finish navigates to the summary route (stub screen — TASK-0021
+    // implements the content) and the session keeps running.
+    await tester.tap(find.byKey(const Key('finishSessionButton')));
+    await settle(tester);
 
-    // The session is recorded as completed.
+    expect(find.byKey(const Key('sessionSummaryScreen')), findsOneWidget);
+    expect(find.text('Workout summary'), findsOneWidget);
+
     final persisted = (await sessions.getSessionDetail(session.id))!;
-    expect(persisted.session.status, SessionStatus.completed);
-    expect(persisted.session.finishedAt, isNotNull);
-
-    // The native foreground service was stopped with the session.
-    expect(timer.calls.last, 'stopSession');
-
-    await unmountTreeAndDrainTimers(tester);
-  });
-
-  testWidgets('end without completing: pending sets become skipped, plan '
-      'untouched, foreground service stopped', (tester) async {
-    final (session, detail) = await seedRunningSession();
-    final bench =
-        detail.exercises.firstWhere((e) => e.exercise.name == 'Bench press');
-    final firstSet = bench.sets[0].id;
-
-    await pumpApp(tester);
-
-    // Mark the first set done, leave the rest pending.
-    await tester.tap(find.byKey(Key('setDoneButton-$firstSet')));
-    await settle(tester);
-
-    await confirmAction(
-      tester,
-      const Key('endSessionButton'),
-      const Key('endSessionConfirmButton'),
-    );
-
-    expect(find.byType(NavigationBar), findsOneWidget);
-
-    // The session is ended; all not-done sets were marked skipped.
-    final persisted = (await sessions.getSessionDetail(session.id))!;
-    expect(persisted.session.status, SessionStatus.ended);
-    final statuses = persisted.exercises.expand((e) => e.sets.map((s) => s.status));
-    expect(statuses, [PerformedSetStatus.done, PerformedSetStatus.skipped,
-      PerformedSetStatus.skipped]);
-
-    // Plan untouched by ending.
-    final planDetail = await plans.getPlanDetail(detail.session.planId);
-    final benchPlan = planDetail!.exercises
-        .firstWhere((e) => e.plannedExercise.id == bench.performedExercise.plannedExerciseId);
-    expect(benchPlan.sets, hasLength(2));
-
-    expect(timer.calls.last, 'stopSession');
-
-    await unmountTreeAndDrainTimers(tester);
-  });
-
-  testWidgets('plans home shows the "Workout in progress — Continue" banner '
-      'that navigates to the running session (ADR-0005)', (tester) async {
-    final (session, _) = await seedRunningSession();
-
-    await pumpApp(tester); // cold-start redirect → session screen
-
-    // Complete the session so the router lands on the plans tab.
-    await confirmAction(
-      tester,
-      const Key('completeSessionButton'),
-      const Key('completeSessionConfirmButton'),
-    );
-
-    // Start a new session behind the UI: the banner appears on the plans
-    // home while it runs.
-    final next = await sessions.startSession(planId: session.planId);
-    await settle(tester);
-
-    expect(find.byKey(const Key('runningSessionBanner')), findsOneWidget);
-    expect(find.text('Workout in progress'), findsOneWidget);
-
-    // Continue navigates into the new running session (outside the shell).
-    await tester.tap(find.byKey(const Key('continueSessionButton')));
-    await settle(tester);
-
-    expect(find.text('Workout'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
-    expect(timer.calls.last, 'startSession(${next.id})');
+    expect(persisted.session.status, SessionStatus.running);
+    expect(timer.calls, isNot(contains('stopSession')));
 
     await unmountTreeAndDrainTimers(tester);
   });
 
   testWidgets(
-      'explicit reorder mode: dragging an exercise updates the performed '
-      'order and persists it (session-only, plan untouched)', (tester) async {
-    final (session, detail) = await seedRunningSession();
-    final bench =
-        detail.exercises.firstWhere((e) => e.exercise.name == 'Bench press');
-    final plank =
-        detail.exercises.firstWhere((e) => e.exercise.name == 'Plank');
+    'explicit reorder mode (shared reorder icon, TASK-0024): dragging an '
+    'exercise updates the performed order and persists it (session-only, '
+    'plan untouched)',
+    (tester) async {
+      final (session, detail) = await seedRunningSession();
+      final bench = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Bench press',
+      );
+      final plank = detail.exercises.firstWhere(
+        (e) => e.exercise.name == 'Plank',
+      );
 
-    await pumpApp(tester);
+      await pumpApp(tester);
 
-    // Enter the explicit reorder mode via the AppBar action.
-    await tester.tap(find.byKey(const Key('sessionReorderToggle')));
-    await settle(tester);
+      // The in-workout toggle uses the SAME reorder icon as the plan and
+      // pre-start screens (TASK-0017 convention — TASK-0024 unification).
+      final toggle = tester.widget<IconButton>(
+        find.byKey(const Key('sessionReorderToggle')),
+      );
+      expect((toggle.icon as Icon).icon, Icons.reorder);
 
-    final benchHandle =
-        Key('sessionReorderHandle-${bench.performedExercise.id}');
-    final plankHandle =
-        Key('sessionReorderHandle-${plank.performedExercise.id}');
-    expect(find.byKey(benchHandle), findsOneWidget);
-    expect(find.byKey(plankHandle), findsOneWidget);
+      // Enter the explicit reorder mode via the AppBar action: the pager is
+      // replaced by the drag list.
+      await tester.tap(find.byKey(const Key('sessionReorderToggle')));
+      await settle(tester);
+      expect(find.byKey(const Key('sessionExercisePager')), findsNothing);
 
-    // Drag the bench below the plank → the plank becomes the first
-    // performed exercise.
-    await dragBelow(tester, benchHandle, plankHandle, settle: settle);
+      final benchHandle = Key(
+        'sessionReorderHandle-${bench.performedExercise.id}',
+      );
+      final plankHandle = Key(
+        'sessionReorderHandle-${plank.performedExercise.id}',
+      );
+      expect(find.byKey(benchHandle), findsOneWidget);
+      expect(find.byKey(plankHandle), findsOneWidget);
 
-    // Leave reorder mode.
-    await tester.tap(find.byKey(const Key('sessionReorderDone')));
-    await settle(tester);
+      // Drag the bench below the plank → the plank becomes the first
+      // performed exercise.
+      await dragBelow(tester, benchHandle, plankHandle, settle: settle);
 
-    // The persisted performed order now starts with the plank.
-    final persisted = (await sessions.getSessionDetail(session.id))!;
-    expect(
-      persisted.exercises.map((e) => e.exercise.name),
-      ['Plank', 'Bench press'],
-    );
+      // Leave reorder mode.
+      await tester.tap(find.byKey(const Key('sessionReorderDone')));
+      await settle(tester);
 
-    // The plan itself is untouched: its original order still holds.
-    final planDetail = await plans.getPlanDetail(detail.session.planId);
-    expect(
-      planDetail!.exercises.map((e) => e.exercise.name),
-      ['Bench press', 'Plank'],
-    );
+      // The pager is back, showing the reordered session.
+      expect(find.byKey(const Key('sessionExercisePager')), findsOneWidget);
+      final persisted = (await sessions.getSessionDetail(session.id))!;
+      expect(persisted.exercises.map((e) => e.exercise.name), [
+        'Plank',
+        'Bench press',
+      ]);
 
-    await unmountTreeAndDrainTimers(tester);
-  });
+      // The plan itself is untouched: its original order still holds.
+      final planDetail = await plans.getPlanDetail(detail.session.planId);
+      expect(planDetail!.exercises.map((e) => e.exercise.name), [
+        'Bench press',
+        'Plank',
+      ]);
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'plans home shows the "Workout in progress — Continue" banner that '
+    'navigates to the running session (ADR-0005)',
+    (tester) async {
+      final (session, _) = await seedRunningSession();
+
+      await pumpApp(tester); // cold-start redirect → session screen
+
+      // Leave the session via the app-bar End action (confirmed).
+      await confirmEnd(tester);
+
+      // Start a new session behind the UI: the banner appears on the plans
+      // home while it runs.
+      final next = await sessions.startSession(planId: session.planId);
+      await settle(tester);
+
+      expect(find.byKey(const Key('runningSessionBanner')), findsOneWidget);
+      expect(find.text('Workout in progress'), findsOneWidget);
+
+      // Continue navigates into the new running session (outside the shell).
+      await tester.tap(find.byKey(const Key('continueSessionButton')));
+      await settle(tester);
+
+      expect(find.text('Workout'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(timer.calls.last, 'startSession(${next.id})');
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
+
+  testWidgets(
+    'reopening a running session after the screen was disposed restarts '
+    'the pager at page 0 and re-arms the foreground service',
+    (tester) async {
+      final (session, _) = await seedRunningSession();
+
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('sessionProgressDot-1')));
+      await settle(tester);
+      expect(find.text('Plank'), findsOneWidget);
+
+      // Simulate re-entry: the screen unmounts (session keeps running) and is
+      // opened again.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+      await pumpApp(tester);
+
+      expect(find.text('Workout'), findsOneWidget);
+      expect(find.text('Bench press'), findsOneWidget);
+      expect(find.text('Plank'), findsNothing);
+      expect(timer.calls, contains('startSession(${session.id})'));
+
+      await unmountTreeAndDrainTimers(tester);
+    },
+  );
 }

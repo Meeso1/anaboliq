@@ -12,3 +12,11 @@ const sessionIdRoute = '/session/:id';
 
 /// Builds the concrete path of the in-workout screen for [sessionId].
 String sessionPath(String sessionId) => '/session/$sessionId';
+
+/// Path pattern of the post-session summary screen, reached via the
+/// in-workout screen's Finish action (TASK-0020 wired the route and the
+/// entry; TASK-0021 implements the summary content).
+const sessionSummaryRoute = '/session/:id/summary';
+
+/// Builds the concrete path of the summary screen for [sessionId].
+String sessionSummaryPath(String sessionId) => '/session/$sessionId/summary';
