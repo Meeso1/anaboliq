@@ -95,12 +95,15 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   new-set defaults, TASK-0015), `widgets/` (compact carousel with long-press
   plan actions sheet, name + set-count planned exercise tiles, reorder lists,
   set editor sheet, name/delete dialogs — TASK-0014/0015/0017/0022).
-- `lib/features/session/` — in-workout flow (implemented, TASK-0002):
-  `session_start_screen.dart` (pre-start adjustments),
-  `session_screen.dart` (in-workout), `providers/session_providers.dart`
-  (session detail + running-session streams and `SessionController`),
+- `lib/features/session/` — in-workout flow (implemented, TASK-0002; pager
+  redesign in TASK-0020): `session_start_screen.dart` (pre-start
+  adjustments), `session_screen.dart` (in-workout, horizontal pager with one
+  page per performed exercise), `session_summary_screen.dart`
+  (`/session/:id/summary`, reached via Finish; content TASK-0021),
+  `providers/session_providers.dart` (session detail + running-session
+  streams, `SessionController`, and the pager's current-page notifier),
   `models/session_models.dart` (feature-layer DTOs), `widgets/`
-  (performed-exercise card, set edit sheet, exercise tile), and
+  (performed-exercise page with inline set-value editors, exercise tile), and
   `session_routes.dart` (ADR-0005 route paths).
 - `lib/services/` — platform-channel wrappers (implemented, TASK-0002):
   `workout_timer_service.dart` (ADR-0003 timer service behind a plain Dart
