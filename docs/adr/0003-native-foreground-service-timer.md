@@ -79,6 +79,24 @@ platform channels — no third-party foreground-service plugin:
 
 ## Code Entry Points
 
-- _Pending implementation_ — planned: `android/app/src/main/kotlin/.../WorkoutTimerService.kt`
-  (+ manifest), and the Dart side `lib/services/timer_channel.dart`
-  (TASK-0002).
+- `android/app/src/main/kotlin/com/meeso/anaboliq/WorkoutTimerService.kt` —
+  the foreground service (Handler-loop countdown, bundled
+  `res/raw/timer_end_beep.wav` beep played on the notification stream,
+  normal-importance "Time's up" notification) plus the
+  `com.meeso.anaboliq/workout_timer` channel bridge.
+- `android/app/src/main/AndroidManifest.xml` — service declaration
+  (`android:foregroundServiceType="specialUse"` +
+  `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=workout_session_timer`, `exported=false`)
+  and the FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE /
+  POST_NOTIFICATIONS permissions (runtime request on Android 13+ from Dart
+  via `permission_handler`).
+- `android/app/src/main/kotlin/com/meeso/anaboliq/MainActivity.kt` —
+  registers the timer channel on the Flutter engine.
+- `lib/services/workout_timer_service.dart` — Dart side: the
+  [WorkoutTimerService] interface, the MethodChannel implementation and a
+  test fake; `lib/services/providers.dart` exposes it to feature code so no
+  feature file touches platform channels directly (ADR-0004).
+- The timer start/end timestamps are persisted on `performed_sets`
+  (`timer_started_at` / `timer_ends_at`, epoch millis — schema v2,
+  `lib/data/tables/performed_sets.dart`, migrated in
+  `lib/data/database.dart`); the UI recomputes remaining time from them.

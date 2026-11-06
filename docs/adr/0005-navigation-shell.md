@@ -67,6 +67,15 @@ status: accepted
   / `ExercisePickerSheet`, the route-agnostic add-exercise picker used from
   the plan screen (no Exercises tab; library management lives inside this
   flow — implemented, TASK-0005).
-- `lib/features/session/session_placeholder.dart` — `sessionNewRoute`
-  (`/session/new`), pushed OUTSIDE the shell by the plan screen's
-  start-workout button; a clearly-marked TASK-0002 placeholder screen.
+- `lib/features/session/session_routes.dart` — `sessionNewRoute`
+  (`/session/new`) and `sessionPath` (`/session/:id`), pushed OUTSIDE the
+  shell by the plan screen's start-workout button (implemented, TASK-0002).
+- `lib/features/session/session_start_screen.dart` — the pre-start
+  adjustment view behind `/session/new`; on "Start session" it is replaced
+  by the in-workout route so back never returns to it.
+- `lib/features/session/session_screen.dart` — the in-workout screen
+  (`/session/:id`); Complete/End navigate back to the plans tab.
+- `lib/app.dart` — the cold-start redirect: the router's `redirect` hook
+  checks once per router lifetime for a running session and lands on
+  `/session/:id`. The "Workout in progress — Continue" banner lives in
+  `lib/features/plans/plans_screen.dart`.

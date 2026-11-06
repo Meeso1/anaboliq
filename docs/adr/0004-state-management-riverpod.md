@@ -92,7 +92,16 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   plan, mutation controller), `models/plan_summary.dart` + `plan_detail.dart`
   (feature-layer DTOs), `widgets/` (carousel, planned exercise tiles,
   reorder lists, set editor sheet, name/delete dialogs).
-- `lib/features/session/session_placeholder.dart` — start-workout route stub
-  pushed outside the shell (implemented; TASK-0002 behavior pending).
-- `lib/services/` and the remaining `lib/features/` screens — pending
-  (TASK-0002, TASK-0003).
+- `lib/features/session/` — in-workout flow (implemented, TASK-0002):
+  `session_start_screen.dart` (pre-start adjustments),
+  `session_screen.dart` (in-workout), `providers/session_providers.dart`
+  (session detail + running-session streams and `SessionController`),
+  `models/session_models.dart` (feature-layer DTOs), `widgets/`
+  (performed-exercise card, set edit sheet, exercise tile), and
+  `session_routes.dart` (ADR-0005 route paths).
+- `lib/services/` — platform-channel wrappers (implemented, TASK-0002):
+  `workout_timer_service.dart` (ADR-0003 timer service behind a plain Dart
+  interface) and `providers.dart` (service provider). Feature code depends
+  only on the interface; the MethodChannel lives entirely in
+  `lib/services/`.
+- `lib/features/history/` — pending (TASK-0003).

@@ -24,10 +24,27 @@ the session can be ended early, recording not-done work as skipped.
 
 - `lib/data/repositories/sessions_repository.dart` — session lifecycle
   (snapshot at start, complete with save-back, end with skip-marking) and
-  in-progress mutations.
+  in-progress mutations, including the one-by-one set-done ordering rule and
+  the timer-timestamp bookkeeping of ADR-0003.
 - `lib/data/tables/sessions.dart`, `performed_exercises.dart`,
-  `performed_sets.dart` — the underlying drift tables (ADR-0002).
-- The in-workout screen/session flow is TASK-0002 (not yet implemented).
+  `performed_sets.dart` — the underlying drift tables (ADR-0002; schema v2
+  added the nullable `timer_started_at`/`timer_ends_at` columns to
+  performed_sets).
+- `lib/features/session/session_start_screen.dart` — the pre-start
+  adjustment view (`/session/new?planId=...`): reorder (explicit mode) and
+  remove exercises for this session only.
+- `lib/features/session/session_screen.dart` — the in-workout screen
+  (`/session/:id`): performed exercises in performed order, per-set
+  done/skip/edit actions, add-set, explicit reorder mode, live countdowns
+  recomputed from the persisted timestamps, elapsed session time, and the
+  complete/end actions.
+- `lib/features/session/providers/session_providers.dart` — session detail
+  stream, running-session stream and `SessionController` (ADR-0004 intent
+  layer; wires the repository and the ADR-0003 timer service).
+- `lib/features/session/models/session_models.dart` — feature-layer DTOs
+  (TASK-0010 convention).
+- `lib/services/workout_timer_service.dart` — the ADR-0003 timer service
+  interface + platform-channel wrapper.
 
 ## User Flows & Behavior
 
