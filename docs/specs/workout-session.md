@@ -1,7 +1,7 @@
 ---
 title: Workout Session Tracking
 status: draft
-updated: 2026-11-05
+updated: 2026-11-06
 related_adrs:
   - docs/adr/0001-sqlite-persistence-drift.md
   - docs/adr/0002-data-model-and-snapshots.md
@@ -31,8 +31,9 @@ the session can be ended early, recording not-done work as skipped.
   added the nullable `timer_started_at`/`timer_ends_at` columns to
   performed_sets).
 - `lib/features/session/session_start_screen.dart` — the pre-start
-  adjustment view (`/session/new?planId=...`): reorder (explicit mode) and
-  remove exercises for this session only.
+  adjustment view (`/session/new?planId=...`): reorder (explicit mode,
+  same reorder icon as the plan screen — TASK-0017 convention, TASK-0018)
+  and remove exercises for this session only.
 - `lib/features/session/session_screen.dart` — the in-workout screen
   (`/session/:id`): performed exercises in performed order, per-set
   done/skip/edit actions, add-set, explicit reorder mode, live countdowns
