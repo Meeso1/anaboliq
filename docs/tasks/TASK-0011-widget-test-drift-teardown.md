@@ -1,17 +1,18 @@
 ---
 id: TASK-0011
 title: Shared widget-test teardown helper for drift watch-stream timers
-query: status:open type:tech-debt priority:medium
+query: status:done type:tech-debt priority:medium
 created: 2026-11-06
 updated: 2026-11-06
 specs:
   - docs/specs/domain-glossary.md
 adrs:
   - docs/adr/0004-state-management-riverpod.md
-spec_commit: f7dd5d23a948ea2753a0f14e25ea265576daa62a
+spec_commit: aa1a22db1ecd42483b8b5e3d1be689f2703fbfa5
 entry_points:
   - test/helpers.dart
   - test/features/exercises/exercise_picker_test.dart
+  - test/features/plans/plans_screen_test.dart
 ---
 
 # TASK-0011: Shared widget-test teardown helper for drift watch-stream timers
@@ -57,13 +58,24 @@ the tree and fires the timer while the test's fake-async zone is still active.
 
 ## Scope & Acceptance Criteria
 
-- [ ] Shared teardown helper added to `test/helpers.dart`.
-- [ ] Exercise picker test uses the shared helper.
-- [ ] All existing widget tests still pass.
+- [x] Shared teardown helper added to `test/helpers.dart`.
+- [x] Exercise picker test uses the shared helper.
+- [x] All existing widget tests still pass.
 
 ## Notes / Resolution
 
-- Trigger/urgency: **before TASK-0001** — its plan-screen widget tests will
-  mount the same reactive stack.
+- **Resolved 2026-11-06 during TASK-0001 implementation.**
+- `unmountTreeAndDrainTimers(WidgetTester tester)` added to
+  `test/helpers.dart` with a doc comment explaining the drift timer behavior
+  (pump `SizedBox.shrink` to unmount the tree + a 1 ms pump to fire the
+  `FakeTimer` while the fake-async zone is still active).
+- Replaced the inline `drainTeardownTimers` copy in
+  `test/features/exercises/exercise_picker_test.dart`.
+- The TASK-0001 plan-screen widget tests
+  (`test/features/plans/plans_screen_test.dart`) use the shared helper from
+  the start — every test ends with `await unmountTreeAndDrainTimers(tester)`.
+- Gotcha for future widget tests: **always** call the helper at the end of
+  the test body, even on the happy path; otherwise teardown appears to hang
+  until the pump timeout.
 - Discovered 2026-11-06 during TASK-0005 implementation; see TASK-0005
   resolution notes.

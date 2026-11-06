@@ -1,17 +1,19 @@
 ---
 id: TASK-0010
 title: Shared convention for Riverpod providers exposing drift-generated types
-query: status:open type:tech-debt priority:medium
+query: status:done type:tech-debt priority:medium
 created: 2026-11-06
 updated: 2026-11-06
 specs:
   - docs/specs/domain-glossary.md
 adrs:
   - docs/adr/0004-state-management-riverpod.md
-spec_commit: f7dd5d23a948ea2753a0f14e25ea265576daa62a
+spec_commit: aa1a22db1ecd42483b8b5e3d1be689f2703fbfa5
 entry_points:
   - lib/features/exercises/models/exercise_summary.dart
   - lib/features/exercises/providers/exercises_providers.dart
+  - lib/features/plans/models/plan_summary.dart
+  - lib/features/plans/models/plan_detail.dart
 ---
 
 # TASK-0010: Shared convention for Riverpod providers exposing drift-generated types
@@ -56,13 +58,25 @@ convention is currently implicit and undocumented as an architectural rule.
 
 ## Scope & Acceptance Criteria
 
-- [ ] Convention documented (ADR-0004 update or new ADR).
-- [ ] ADR/spec references updated so TASK-0001 (plan screen) follows it from
+- [x] Convention documented (ADR-0004 update or new ADR).
+- [x] ADR/spec references updated so TASK-0001 (plan screen) follows it from
   the start.
 
 ## Notes / Resolution
 
-- Trigger/urgency: **before TASK-0001** — the plan screen is the next feature
-  that builds reactive providers over drift rows.
+- **Resolved 2026-11-06 during TASK-0001 implementation.**
+- Convention codified in ADR-0004 ("Feature-layer DTO convention" paragraph
+  in the Decision section): feature providers expose plain-Dart DTOs mapped
+  from drift rows inside the feature layer; drift data classes never appear
+  in `@riverpod` signatures.
+- TASK-0001 follows the convention from the start:
+  - `lib/features/plans/models/plan_summary.dart` — `PlanSummary` DTO
+    (carousel entries; includes an `isSoftDeleted` flag for the reorder
+    list).
+  - `lib/features/plans/models/plan_detail.dart` — `PlanDetail` +
+    `PlannedExerciseSummary` DTOs, mapped from the repository's
+    `PlanDetail`/`PlannedExerciseDetail` (drift rows joined to exercise
+    definitions) and `ExerciseSummary`.
+- Convention note also documented inline in the plan DTO files' doc comments.
 - Discovered 2026-11-06 during TASK-0005 implementation; see TASK-0005
   resolution notes for the exact failure and workaround.
