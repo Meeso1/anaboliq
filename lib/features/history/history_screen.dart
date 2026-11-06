@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../session/models/session_models.dart';
+import '../shared/widgets/per_second_display_ticker.dart';
 import 'history_routes.dart';
 import 'models/history_models.dart';
 import 'providers/history_providers.dart';
@@ -34,30 +33,14 @@ class HistoryScreen extends ConsumerStatefulWidget {
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+class _HistoryScreenState extends ConsumerState<HistoryScreen>
+    with PerSecondDisplayTicker {
   /// Month shown in the calendar; starts at the current month.
   DateTime _displayedMonth = dayKeyOf(DateTime.now());
 
   /// The calendar day selected last (highlighted after returning from the
   /// day view).
   DateTime? _selectedDay;
-
-  /// Display ticker for running sessions' elapsed-so-far time.
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {

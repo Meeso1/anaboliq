@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/tables/exercises.dart';
 import '../../../data/tables/performed_sets.dart';
 import '../../exercises/widgets/tracking_kind_label.dart';
+import '../../shared/widgets/performed_set_label.dart';
 import '../models/session_models.dart';
 
 /// One performed exercise in the in-workout screen: its title (with a done
@@ -177,7 +178,7 @@ class _PerformedSetTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               const Spacer(),
-              _statusChip(context),
+              PerformedSetStatusChip(status: set.status),
               IconButton(
                 key: Key('setEditButton-${set.id}'),
                 tooltip: 'Edit actual values',
@@ -194,7 +195,7 @@ class _PerformedSetTile extends StatelessWidget {
             ],
           ),
           Text(
-            _valuesLabel(kind),
+            performedSetValueLabel(set, kind),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (runningTimer || expired)
@@ -253,70 +254,6 @@ class _PerformedSetTile extends StatelessWidget {
       ),
     );
   }
-
-  Widget _statusChip(BuildContext context) {
-    return switch (set.status) {
-      PerformedSetStatus.done => const Chip(
-          label: Text('Done'),
-          avatar: Icon(Icons.check_circle, size: 16, color: Colors.green),
-          visualDensity: VisualDensity.compact,
-        ),
-      PerformedSetStatus.skipped => Chip(
-          label: const Text('Skipped'),
-          visualDensity: VisualDensity.compact,
-          backgroundColor:
-              Theme.of(context).colorScheme.surfaceContainerHighest,
-        ),
-      PerformedSetStatus.pending => Chip(
-          label: const Text('Pending'),
-          visualDensity: VisualDensity.compact,
-          backgroundColor:
-              Theme.of(context).colorScheme.surfaceContainerHighest,
-        ),
-    };
-  }
-
-  /// Planned target values plus the logged actual values once edited,
-  /// e.g. `planned 8 @ 60 kg · done 7 @ 62.5 kg`.
-  String _valuesLabel(TrackingKind kind) {
-    final planned = _plannedLabel(kind);
-    final actual = _actualLabel(kind);
-    return actual == null ? planned : '$planned · logged $actual';
-  }
-
-  String _plannedLabel(TrackingKind kind) {
-    switch (kind) {
-      case TrackingKind.repsWeight:
-        final reps = set.plannedReps;
-        final weight = set.plannedWeight;
-        return 'planned ${reps ?? '–'}${weight != null ? ' @ ${_fmt(weight)} kg' : ''}';
-      case TrackingKind.time:
-        return 'planned ${set.plannedDurationSeconds ?? '–'} s';
-      case TrackingKind.distance:
-        return 'planned ${set.plannedDistance != null ? '${_fmt(set.plannedDistance!)} m' : '–'}';
-    }
-  }
-
-  String? _actualLabel(TrackingKind kind) {
-    switch (kind) {
-      case TrackingKind.repsWeight:
-        final reps = set.actualReps;
-        final weight = set.actualWeight;
-        if (reps == null && weight == null) return null;
-        return '${reps ?? '–'}${weight != null ? ' @ ${_fmt(weight)} kg' : ''}';
-      case TrackingKind.time:
-        return set.actualDurationSeconds == null
-            ? null
-            : '${set.actualDurationSeconds} s';
-      case TrackingKind.distance:
-        return set.actualDistance == null
-            ? null
-            : '${_fmt(set.actualDistance!)} m';
-    }
-  }
-
-  String _fmt(double value) =>
-      value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
 
   String _formatCountdown(int millis) {
     final totalSeconds = (millis / 1000).ceil();

@@ -60,3 +60,21 @@ Future<void> dragBelow(
     await tester.pumpAndSettle();
   }
 }
+
+/// Bounded pump loop for tests of screens that run a per-second display
+/// ticker ([PerSecondDisplayTicker], `lib/features/shared/widgets/`): the
+/// in-workout session screen and the history screens.
+///
+/// **Convention (TASK-0013):** never `pumpAndSettle` a ticking screen — the
+/// ticker schedules a new frame every second, so `pumpAndSettle` times out.
+/// Pump a fixed number of short frames instead (enough for async navigation
+/// and DB round-trips), and end the test with
+/// [unmountTreeAndDrainTimers] so the ticker is cancelled with the state
+/// before flutter_test's pending-timer check runs. (The per-file `settle`
+/// helpers in the feature tests predate this shared helper and keep working
+/// unchanged; new ticking-screen tests use this one.)
+Future<void> settleTickingScreens(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}

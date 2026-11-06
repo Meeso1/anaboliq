@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +6,7 @@ import '../../data/tables/sessions.dart' show SessionStatus;
 import '../session/models/session_models.dart';
 import '../session/providers/session_providers.dart';
 import '../session/session_routes.dart' show sessionPath;
+import '../shared/widgets/per_second_display_ticker.dart';
 import 'models/history_models.dart';
 import 'widgets/session_actions.dart';
 import 'widgets/session_detail_exercise_card.dart';
@@ -32,24 +31,8 @@ class SessionDetailScreen extends ConsumerStatefulWidget {
       _SessionDetailScreenState();
 }
 
-class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
-  /// Display ticker for a running session's elapsed-so-far total time.
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
+class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen>
+    with PerSecondDisplayTicker {
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(sessionDetailProvider(widget.sessionId));

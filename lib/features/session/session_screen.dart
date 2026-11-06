@@ -8,6 +8,7 @@ import '../plans/widgets/confirm_delete_dialog.dart';
 import '../../data/tables/performed_sets.dart';
 import '../../data/tables/sessions.dart' show SessionStatus;
 import '../../services/workout_timer_service.dart';
+import '../shared/widgets/per_second_display_ticker.dart';
 import 'models/session_models.dart';
 import 'providers/session_providers.dart';
 import 'widgets/performed_exercise_card.dart';
@@ -34,11 +35,8 @@ class SessionScreen extends ConsumerStatefulWidget {
   ConsumerState<SessionScreen> createState() => _SessionScreenState();
 }
 
-class _SessionScreenState extends ConsumerState<SessionScreen> {
-  /// One-second display ticker: keeps the elapsed time and countdowns fresh.
-  /// Display only — the source of truth is the database (ADR-0003).
-  Timer? _ticker;
-
+class _SessionScreenState extends ConsumerState<SessionScreen>
+    with PerSecondDisplayTicker {
   /// The native service's `timerFinished` events — a UI-refresh hint only
   /// (ADR-0003); the persisted timestamps decide what a countdown shows.
   StreamSubscription<TimerFinishedEvent>? _timerFinishedSub;
@@ -51,9 +49,6 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
     _timerFinishedSub = ref
         .read(sessionControllerProvider)
         .timerEvents
@@ -67,7 +62,6 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   @override
   void dispose() {
-    _ticker?.cancel();
     _timerFinishedSub?.cancel();
     super.dispose();
   }

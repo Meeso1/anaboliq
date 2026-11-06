@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../session/models/session_models.dart';
+import '../shared/widgets/per_second_display_ticker.dart';
 import 'models/history_models.dart';
 import 'providers/history_providers.dart';
 import 'widgets/session_actions.dart';
@@ -27,24 +26,8 @@ class DaySessionsScreen extends ConsumerStatefulWidget {
   ConsumerState<DaySessionsScreen> createState() => _DaySessionsScreenState();
 }
 
-class _DaySessionsScreenState extends ConsumerState<DaySessionsScreen> {
-  /// Display ticker for running sessions' elapsed-so-far time.
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
+class _DaySessionsScreenState extends ConsumerState<DaySessionsScreen>
+    with PerSecondDisplayTicker {
   @override
   Widget build(BuildContext context) {
     final overviewAsync = ref.watch(historyOverviewProvider);
