@@ -92,8 +92,28 @@ Key rules:
 - Position rewrites on reorder touch all rows of the list — trivial at this
   scale and keeps ordering logic dead simple.
 
+## Implementation Notes (TASK-0004, 2026-11-06)
+
+Two schema details were decided during implementation and live in the code
+(the code remains the source of truth for the schema):
+
+- `performed_sets.status` has a third value **`pending`** in addition to
+  `done` | `skipped`: sets copied from the plan at session start are neither
+  done nor skipped yet. The column stays non-nullable; ending a session marks
+  all still-`pending` sets `skipped`.
+- `performed_sets` gained a nullable **`planned_set_id`** origin column (link
+  to the planned set a performed set was copied from, `setNull` on removal) so
+  save-back on completion writes performed values onto exactly that planned
+  set. Sets added during a session have `planned_set_id = null` and are
+  appended to the plan's exercise on completion.
+
 ## Code Entry Points
 
-- _Pending implementation_ — planned: `lib/data/tables/*.dart` (drift table
-  classes per entity above), `lib/data/database.dart` (`AppDatabase`), and
-  repositories under `lib/data/repositories/` (TASK-0004).
+- `lib/data/tables/*.dart` — drift table classes implementing the entities
+  above: `exercises.dart`, `plans.dart`, `planned_exercises.dart`,
+  `planned_sets.dart`, `sessions.dart`, `performed_exercises.dart`,
+  `performed_sets.dart` (UUID text PKs, integer `position` columns,
+  int enum converters, `deleted_at` soft-delete columns).
+- `lib/data/database.dart` — `AppDatabase` (`@DriftDatabase`).
+- `lib/data/repositories/*.dart` — repositories implementing the snapshot and
+  soft-delete rules.

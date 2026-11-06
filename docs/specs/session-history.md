@@ -19,7 +19,10 @@ tracking will build on it later.
 
 ## Code Entry Points
 
-- _Not yet implemented._
+- `lib/data/repositories/sessions_repository.dart` — `watchSessions()` stream
+  and session detail queries backing the history views.
+- The history screens (calendar/list/detail) are TASK-0003 (not yet
+  implemented).
 
 ## User Flows & Behavior
 

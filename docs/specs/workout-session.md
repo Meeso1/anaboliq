@@ -22,7 +22,12 @@ the session can be ended early, recording not-done work as skipped.
 
 ## Code Entry Points
 
-- _Not yet implemented._
+- `lib/data/repositories/sessions_repository.dart` — session lifecycle
+  (snapshot at start, complete with save-back, end with skip-marking) and
+  in-progress mutations.
+- `lib/data/tables/sessions.dart`, `performed_exercises.dart`,
+  `performed_sets.dart` — the underlying drift tables (ADR-0002).
+- The in-workout screen/session flow is TASK-0002 (not yet implemented).
 
 ## User Flows & Behavior
 

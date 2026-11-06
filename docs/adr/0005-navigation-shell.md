@@ -60,6 +60,6 @@ status: accepted
 
 ## Code Entry Points
 
-- _Pending implementation_ — planned: `lib/app.dart` (router + shell),
-  `lib/features/plans/`, `lib/features/history/`, `lib/features/session/`
-  (TASK-0001, TASK-0002, TASK-0003).
+- `lib/app.dart` — go_router `ShellRoute` with the Plans · History bottom-nav
+  tabs (placeholder screens until TASK-0001/TASK-0003).
+- Session routes pushed outside the shell are pending (TASK-0002, TASK-0003).

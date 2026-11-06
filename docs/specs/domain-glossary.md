@@ -18,7 +18,13 @@ domain-wide rules that individual feature specs rely on.
 
 ## Code Entry Points
 
-- _Not yet implemented._
+- `lib/data/tables/*.dart` — drift table definitions implementing the
+  glossary's entities and the soft-delete rule (`deleted_at` columns).
+- `lib/data/repositories/*.dart` — plans, exercises, and sessions
+  repositories; the only places that touch the database (ADR-0004 layering
+  rule).
+- `lib/main.dart` / `lib/app.dart` — app bootstrap and navigation shell
+  (placeholder screens; real screens are TASK-0001/TASK-0003).
 
 ## Glossary
 

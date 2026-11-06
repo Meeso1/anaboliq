@@ -78,6 +78,10 @@ What becomes harder / requires ongoing attention:
 
 ## Code Entry Points
 
-- _Pending implementation_ — planned: `lib/data/database.dart` (`AppDatabase`),
-  table definitions under `lib/data/tables/`, and repositories under
-  `lib/data/repositories/` (see TASK-0004).
+- `lib/data/database.dart` — `AppDatabase` (`@DriftDatabase`, schemaVersion 1,
+  foreign keys enforced; production connection
+  `NativeDatabase.createInBackground` on a documents-directory file via
+  `path_provider`).
+- `lib/data/tables/*.dart` — drift table definitions (one file per table).
+- `lib/data/repositories/*.dart` — plans, exercises, and sessions
+  repositories (the only DB access points; see ADR-0004).

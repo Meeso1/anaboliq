@@ -69,5 +69,10 @@ feature code never touches platform channels directly.
 
 ## Code Entry Points
 
-- _Pending implementation_ — planned: `lib/main.dart`, `lib/app.dart`,
-  `lib/data/`, `lib/services/`, `lib/features/` (TASK-0004 and up).
+- `lib/main.dart` — bootstrap (`runApp` + `ProviderScope`).
+- `lib/app.dart` — `MaterialApp.router` + go_router shell (ADR-0005).
+- `lib/data/providers.dart` — riverpod providers for the `AppDatabase`
+  singleton and the repositories.
+- `lib/data/` — `database.dart`, `tables/`, `repositories/` (implemented;
+  TASK-0004).
+- `lib/services/` and `lib/features/` — pending (TASK-0001 … TASK-0005).

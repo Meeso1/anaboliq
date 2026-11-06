@@ -18,7 +18,12 @@ starting a session (see [workout-session.md](workout-session.md)).
 
 ## Code Entry Points
 
-- _Not yet implemented._
+- `lib/data/repositories/plans_repository.dart` — plan and planned
+  exercise/set storage (create, rename, reorder, soft delete, reactive
+  `watch()` streams).
+- `lib/data/tables/plans.dart`, `planned_exercises.dart`, `planned_sets.dart`,
+  `exercises.dart` — the underlying drift tables (ADR-0002).
+- The plan screen itself is TASK-0001 (not yet implemented).
 
 ## User Flows & Behavior
 
