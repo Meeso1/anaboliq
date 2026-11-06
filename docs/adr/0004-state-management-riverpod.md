@@ -49,6 +49,14 @@ services, never on widgets or `BuildContext`. Native bridges (e.g. the timer
 channel from ADR-0003) sit in `lib/services/` behind plain Dart interfaces, so
 feature code never touches platform channels directly.
 
+**Feature-layer DTO convention:** feature providers must never expose
+drift-generated row types (`riverpod_generator` cannot codegen part-file
+types referenced from provider signatures). Instead, features map drift rows
+to plain-Dart DTOs in `features/<feature>/models/` and expose those from
+providers and controllers (established by `ExerciseSummary` in TASK-0005 and
+applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
+`PlannedExerciseSummary`).
+
 ## Alternatives Considered
 
 - **Bloc 9.x / Cubit** — explicit event→state, auditable, but heavy ceremony;
@@ -79,5 +87,12 @@ feature code never touches platform channels directly.
   TASK-0005): `providers/exercises_providers.dart` (stream + mutation
   controller), `models/exercise_summary.dart`, `widgets/` (picker, create
   form, tracking-kind label).
-- `lib/services/` and the other `lib/features/` folders — pending
-  (TASK-0001 … TASK-0003).
+- `lib/features/plans/` — plan management screen (implemented; TASK-0001):
+  `plans_screen.dart`, `providers/plans_providers.dart` (plans list, selected
+  plan, mutation controller), `models/plan_summary.dart` + `plan_detail.dart`
+  (feature-layer DTOs), `widgets/` (carousel, planned exercise tiles,
+  reorder lists, set editor sheet, name/delete dialogs).
+- `lib/features/session/session_placeholder.dart` — start-workout route stub
+  pushed outside the shell (implemented; TASK-0002 behavior pending).
+- `lib/services/` and the remaining `lib/features/` screens — pending
+  (TASK-0002, TASK-0003).

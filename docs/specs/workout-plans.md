@@ -27,7 +27,20 @@ starting a session (see [workout-session.md](workout-session.md)).
   / `ExercisePickerSheet`, the route-agnostic add-exercise flow used from the
   plan screen (ADR-0005: no Exercises tab; library management — soft delete —
   lives inside this picker flow).
-- The plan screen itself is TASK-0001 (not yet implemented).
+- `lib/features/plans/plans_screen.dart` — the plan management screen
+  (TASK-0001): plan carousel, exercise list, create/rename/delete/reorder
+  (explicit modes), add/edit planned exercises and sets.
+- `lib/features/plans/providers/plans_providers.dart` — reactive plans list,
+  selected-plan state and the plan mutation controller.
+- `lib/features/plans/models/plan_summary.dart`, `plan_detail.dart` —
+  feature-layer DTOs (ADR-0004: providers never expose drift row types).
+- `lib/features/plans/widgets/` — `plan_carousel.dart` (carousel + plan
+  reorder list), `planned_exercise_tile.dart`,
+  `planned_exercise_reorder_list.dart`, `set_editor_sheet.dart`,
+  `plan_name_dialog.dart`, `confirm_delete_dialog.dart`.
+- `lib/features/session/session_placeholder.dart` — `startWorkoutRoute`
+  (`/session/new`), the pushed route outside the shell opened by the
+  plan screen's start-workout button (session behavior is TASK-0002).
 
 ## User Flows & Behavior
 

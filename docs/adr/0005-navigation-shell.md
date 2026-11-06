@@ -61,9 +61,12 @@ status: accepted
 ## Code Entry Points
 
 - `lib/app.dart` — go_router `ShellRoute` with the Plans · History bottom-nav
-  tabs (placeholder screens until TASK-0001/TASK-0003).
+  tabs; the Plans tab is the real plan screen (TASK-0001), History remains a
+  placeholder (TASK-0003).
 - `lib/features/exercises/widgets/exercise_picker.dart` — `showExercisePicker`
   / `ExercisePickerSheet`, the route-agnostic add-exercise picker used from
   the plan screen (no Exercises tab; library management lives inside this
   flow — implemented, TASK-0005).
-- Session routes pushed outside the shell are pending (TASK-0002, TASK-0003).
+- `lib/features/session/session_placeholder.dart` — `sessionNewRoute`
+  (`/session/new`), pushed OUTSIDE the shell by the plan screen's
+  start-workout button; a clearly-marked TASK-0002 placeholder screen.
