@@ -54,6 +54,21 @@ class SessionsRepository {
         .watch();
   }
 
+  /// Live history overview (docs/specs/session-history.md): every
+  /// non-deleted session in every status, newest first, each with its
+  /// ordered performed exercises and their ordered performed sets —
+  /// everything the history calendar/list/day views render, derived purely
+  /// from the session snapshot (unaffected by later plan edits/deletion).
+  ///
+  /// The joined query reads `sessions`, `performed_exercises`, `exercises`
+  /// and `performed_sets`, so the stream re-emits on any change to a session
+  /// or its performed rows — including in-session edits of a running
+  /// session. Exercise definitions resolve even when soft-deleted from the
+  /// library (sessions keep referencing them, ADR-0002).
+  Stream<List<SessionDetail>> watchSessionHistory() {
+    return _allSessionDetailRows().watch().map(_sessionDetailsFromRows);
+  }
+
   /// Live stream of the newest running session, or `null` while none is
   /// running — drives the "Workout in progress — Continue" banner on the
   /// plans home and the cold-start redirect (ADR-0005 re-entry points).
@@ -258,17 +273,30 @@ class SessionsRepository {
   }
 
   /// Ends a running session without completing: marks all still-`pending`
-  /// sets as `skipped` ("all not-done exercises/sets are marked as skipped",
-  /// docs/specs/workout-session.md), sets `finished_at`, and does **not**
-  /// update the plan.
+  /// sets **of this session** as `skipped` ("all not-done exercises/sets are
+  /// marked as skipped", docs/specs/workout-session.md), sets
+  /// `finished_at`, and does **not** update the plan.
+  ///
+  /// The pending→skipped update is scoped to the session's own performed
+  /// sets: other sessions (e.g. a completed one with sets the user never
+  /// resolved) must not be touched (session changes stay local,
+  /// docs/specs/domain-glossary.md).
   Future<void> endSession(String sessionId) {
     return _db.transaction(() async {
       await _requireRunning(sessionId, 'ended');
-      await (_db.update(_db.performedSets)
-            ..where((s) => s.status.equalsValue(PerformedSetStatus.pending)))
-          .write(const PerformedSetsCompanion(
-        status: Value(PerformedSetStatus.skipped),
-      ));
+      final performedExerciseIds = await (_db.select(_db.performedExercises)
+            ..where((pe) => pe.sessionId.equals(sessionId)))
+          .get()
+          .then((rows) => rows.map((row) => row.id).toList());
+      if (performedExerciseIds.isNotEmpty) {
+        await (_db.update(_db.performedSets)
+              ..where((s) =>
+                  s.status.equalsValue(PerformedSetStatus.pending) &
+                  s.performedExerciseId.isIn(performedExerciseIds)))
+            .write(const PerformedSetsCompanion(
+          status: Value(PerformedSetStatus.skipped),
+        ));
+      }
       await (_db.update(_db.sessions)..where((s) => s.id.equals(sessionId)))
           .write(
         SessionsCompanion(
@@ -672,6 +700,37 @@ class SessionsRepository {
       ]);
   }
 
+  /// Flat joined rows over **all** non-deleted sessions, ordered so that
+  /// each session's rows are contiguous (started_at, then id, descending —
+  /// the id tiebreaker keeps two sessions started in the same millisecond
+  /// from interleaving) and each session's performed exercises and sets are
+  /// in performed order. All joins are left-outer so empty sessions still
+  /// yield their own row.
+  JoinedSelectStatement _allSessionDetailRows() {
+    return _db.select(_db.sessions).join([
+      leftOuterJoin(
+        _db.performedExercises,
+        _db.performedExercises.sessionId.equalsExp(_db.sessions.id),
+      ),
+      leftOuterJoin(
+        _db.exercises,
+        _db.exercises.id.equalsExp(_db.performedExercises.exerciseId),
+      ),
+      leftOuterJoin(
+        _db.performedSets,
+        _db.performedSets.performedExerciseId
+            .equalsExp(_db.performedExercises.id),
+      ),
+    ])
+      ..where(_db.sessions.deletedAt.isNull())
+      ..orderBy([
+        OrderingTerm.desc(_db.sessions.startedAt),
+        OrderingTerm.desc(_db.sessions.id),
+        OrderingTerm.asc(_db.performedExercises.position),
+        OrderingTerm.asc(_db.performedSets.position),
+      ]);
+  }
+
   SessionDetail _sessionDetailFromRows(List<TypedResult> rows) {
     final session = rows.first.readTable(_db.sessions);
     final exerciseDetails = <PerformedExerciseDetail>[];
@@ -698,5 +757,44 @@ class SessionsRepository {
     }
 
     return SessionDetail(session: session, exercises: exerciseDetails);
+  }
+
+  /// Groups the flat rows of [_allSessionDetailRows] into one
+  /// [SessionDetail] per session. Unlike [_sessionDetailFromRows] (single
+  /// session, filtered query), these rows span several sessions; the query
+  /// ordering keeps each session's rows contiguous.
+  List<SessionDetail> _sessionDetailsFromRows(List<TypedResult> rows) {
+    final result = <SessionDetail>[];
+    SessionDetail? current;
+    PerformedExerciseDetail? currentExercise;
+
+    for (final row in rows) {
+      final session = row.readTable(_db.sessions);
+      if (current == null || session.id != current.session.id) {
+        current = SessionDetail(session: session, exercises: []);
+        result.add(current);
+        currentExercise = null;
+      }
+      final pe = row.readTableOrNull(_db.performedExercises);
+      if (pe == null) continue; // session with no performed exercises
+
+      if (currentExercise == null ||
+          currentExercise.performedExercise.id != pe.id) {
+        // The FK guarantees the exercise row exists; resolve it even when the
+        // exercise itself was soft-deleted (sessions keep referencing it).
+        final exercise = row.readTableOrNull(_db.exercises);
+        if (exercise == null) continue; // defensive: corrupt reference
+        currentExercise = PerformedExerciseDetail(
+          performedExercise: pe,
+          exercise: exercise,
+          sets: [],
+        );
+        current.exercises.add(currentExercise);
+      }
+      final set = row.readTableOrNull(_db.performedSets);
+      if (set != null) currentExercise.sets.add(set);
+    }
+
+    return result;
   }
 }

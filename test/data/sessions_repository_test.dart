@@ -344,6 +344,84 @@ void main() {
     });
   });
 
+  group('history overview (TASK-0003)', () {
+    test('watchSessionHistory emits newest first with performed order and '
+        'resolves soft-deleted exercises', () async {
+      final (plan, _, plankEntry) = await seedPlan();
+      final first = await sessions.startSession(planId: plan.id);
+      final firstDetail = (await sessions.getSessionDetail(first.id))!;
+      await sessions.updatePerformedSet(
+        firstDetail.exercises.first.sets.first.id,
+        actualReps: 6,
+        status: PerformedSetStatus.done,
+      );
+      await sessions.completeSession(first.id);
+
+      advanceMinute();
+      final second = await sessions.startSession(planId: plan.id);
+      // Reorder the second session so the performed order differs from the
+      // plan order.
+      final secondDetail = (await sessions.getSessionDetail(second.id))!;
+      await sessions.reorderPerformedExercises(
+        second.id,
+        secondDetail.exercises
+            .map((e) => e.performedExercise.id)
+            .toList()
+            .reversed
+            .toList(),
+      );
+      await sessions.endSession(second.id);
+
+      // The exercise definition is soft-deleted after the fact — history
+      // must still resolve it (sessions keep referencing it, ADR-0002).
+      await exercises.softDeleteExercise(plankEntry.exerciseId);
+
+      final overview = await sessions.watchSessionHistory().first;
+      expect(
+        overview.map((d) => d.session.id).toList(),
+        [second.id, first.id],
+        reason: 'newest first, both statuses included',
+      );
+      expect(
+        overview.first.exercises.map((e) => e.exercise.name).toList(),
+        ['Plank', 'Bench press'],
+        reason:
+            'performed order incl. session reordering; soft-deleted exercise '
+            'still resolves',
+      );
+      expect(
+        overview.first.exercises.first.sets.map((s) => s.status).toList(),
+        [PerformedSetStatus.skipped],
+        reason: 'ending recorded the not-done set as skipped',
+      );
+      expect(
+        overview.last.exercises.first.sets.map((s) => s.status).toList(),
+        [PerformedSetStatus.done, PerformedSetStatus.pending],
+        reason: 'completing does not invent resolutions for pending sets',
+      );
+      expect(overview.first.session.planNameSnapshot, 'Push day');
+    });
+
+    test('watchSessionHistory hides soft-deleted sessions and emits live',
+        () async {
+      final (plan, _, _) = await seedPlan();
+      final events = <List<SessionDetail>>[];
+      final subscription = sessions.watchSessionHistory().listen(events.add);
+      await pumpEventQueue();
+      expect(events.single, isEmpty);
+
+      final session = await sessions.startSession(planId: plan.id);
+      await pumpEventQueue();
+      expect(events.last, hasLength(1));
+      expect(events.last.single.exercises, hasLength(2));
+
+      await sessions.softDeleteSession(session.id);
+      await pumpEventQueue();
+      expect(events.last, isEmpty);
+      await subscription.cancel();
+    });
+  });
+
   group('in-session mutations', () {
     test('removePerformedExercise deletes the exercise and its sets',
         () async {

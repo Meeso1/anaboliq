@@ -4,6 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'data/providers.dart';
+import 'features/history/day_sessions_screen.dart';
+import 'features/history/history_routes.dart'
+    show historyDayRoute, historySessionRoute, parseHistoryDayParam;
+import 'features/history/history_screen.dart';
+import 'features/history/session_detail_screen.dart';
 import 'features/plans/plans_screen.dart';
 import 'features/session/session_routes.dart';
 import 'features/session/session_screen.dart';
@@ -35,7 +40,10 @@ class AnaboliqApp extends ConsumerWidget {
 /// History (ADR-0005). The in-workout session flow is pushed outside the
 /// shell: `/session/new?planId=...` (pre-start adjustments) and
 /// `/session/:id` (the running/finished workout screen) — no bottom
-/// navigation bar while a workout is running.
+/// navigation bar while a workout is running. The history day view
+/// (`/history/day/:date`) and session detail view (`/history/session/:id`)
+/// are pushed outside the shell as well (ADR-0005): no bottom navigation,
+/// back returns to the history tab.
 ///
 /// Re-entry points for a running session (ADR-0005): on cold start the
 /// router redirects straight into the running session's screen, and the
@@ -79,6 +87,20 @@ GoRouter router(Ref ref) {
         builder: (context, state) =>
             SessionScreen(sessionId: state.pathParameters['id']!),
       ),
+      // History day & detail views are pushed OUTSIDE the shell (ADR-0005).
+      GoRoute(
+        path: historyDayRoute,
+        builder: (context, state) {
+          final day = parseHistoryDayParam(state.pathParameters['date']!);
+          if (day == null) return const _InvalidHistoryDayScreen();
+          return DaySessionsScreen(day: day);
+        },
+      ),
+      GoRoute(
+        path: historySessionRoute,
+        builder: (context, state) =>
+            SessionDetailScreen(sessionId: state.pathParameters['id']!),
+      ),
       ShellRoute(
         builder: (context, state, child) => _NavigationShell(
           location: state.matchedLocation,
@@ -91,7 +113,7 @@ GoRouter router(Ref ref) {
           ),
           GoRoute(
             path: _historyPath,
-            builder: (context, state) => const _HistoryPlaceholder(),
+            builder: (context, state) => const HistoryScreen(),
           ),
         ],
       ),
@@ -134,18 +156,15 @@ class _NavigationShell extends StatelessWidget {
   }
 }
 
-/// Temporary placeholder — the real history screens are implemented in
-/// TASK-0003.
-class _HistoryPlaceholder extends StatelessWidget {
-  const _HistoryPlaceholder();
+/// Error page when `/history/day/:date` is opened with a malformed date.
+class _InvalidHistoryDayScreen extends StatelessWidget {
+  const _InvalidHistoryDayScreen();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
-      body: const Center(
-        child: Text('History screens are implemented in TASK-0003.'),
-      ),
+      body: const Center(child: Text('This day could not be shown.')),
     );
   }
 }

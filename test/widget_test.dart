@@ -1,5 +1,6 @@
 import 'package:anaboliq/app.dart';
 import 'package:anaboliq/data/providers.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,10 +25,16 @@ void main() {
     expect(find.text('History'), findsOneWidget);
     expect(find.textContaining('No plans yet'), findsOneWidget);
 
-    // Switching tabs shows the history placeholder.
+    // Switching tabs shows the real history screen (TASK-0003) with its
+    // calendar; the empty history shows the empty-state text. Bounded
+    // pumping — the history screen runs a one-second display ticker for
+    // running sessions, so `pumpAndSettle` would never settle.
     await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('TASK-0003'), findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const Key('calendarMonthLabel')), findsOneWidget);
+    expect(find.textContaining('No sessions yet'), findsOneWidget);
 
     await unmountTreeAndDrainTimers(tester);
   });
