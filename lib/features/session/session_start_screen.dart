@@ -10,7 +10,8 @@ import 'widgets/session_exercise_tile.dart';
 
 /// The pre-start screen (`/session/new?planId=...`): shows the selected
 /// plan's exercises so the user can adjust **this run only** — reorder
-/// (explicit mode) and remove entries. The plan is never modified: the
+/// (explicit mode, entered via the same reorder icon as the plan screen per
+/// TASK-0017) and remove entries. The plan is never modified: the
 /// adjustments become part of the session snapshot that the controller
 /// creates on "Start session" (docs/specs/workout-session.md).
 class SessionStartScreen extends ConsumerStatefulWidget {
@@ -50,7 +51,9 @@ class _SessionStartScreenState extends ConsumerState<SessionStartScreen> {
                   ),
                   tooltip:
                       _reorderMode ? 'Done reordering' : 'Reorder exercises',
-                  icon: Icon(_reorderMode ? Icons.check : Icons.swap_vert),
+                  // Same reorder icon as the plan screen's reorder entries
+                  // (TASK-0017 convention, TASK-0018).
+                  icon: Icon(_reorderMode ? Icons.check : Icons.reorder),
                   onPressed: () => setState(() => _reorderMode = !_reorderMode),
                 ),
               ]
