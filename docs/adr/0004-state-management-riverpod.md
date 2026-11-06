@@ -39,6 +39,7 @@ lib/
     exercises/  — exercise library & picker                  (TASK-0005)
     session/    — in-workout flow, session notifier          (TASK-0002)
     history/    — calendar/list/detail views                 (TASK-0003)
+    shared/     — cross-feature UI helpers (no feature state) (TASK-0013)
 ```
 
 **Layering rule (the decoupling requirement):** UI widgets are dumb — they
@@ -114,3 +115,14 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   read-only detail cards), and `history_routes.dart` (route paths).
   Running sessions are continued/ended through the session feature's
   `SessionController` (repository + foreground-service stop).
+- `lib/features/shared/` — cross-feature UI helpers with no feature state
+  (implemented, TASK-0013): `widgets/performed_set_label.dart`
+  ([PerformedSetStatusChip] + `performedSetValueLabel()`, the one copy of
+  the planned/actual value label and status-chip rendering consumed by both
+  the session and history cards) and `widgets/per_second_display_ticker.dart`
+  ([PerSecondDisplayTicker], the one-second display-rebuild mixin used by
+  the session screen and the history screens; pure `DateTime.now()`
+  derivation stays per-screen per ADR-0003). Dumb, pure rendering per the
+  layering rule — no providers, no database access; tests must use the
+  bounded-pump convention documented in `test/helpers.dart` for screens
+  using the ticker.
