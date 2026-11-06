@@ -15,7 +15,8 @@ String sessionPath(String sessionId) => '/session/$sessionId';
 
 /// Path pattern of the post-session summary screen, reached via the
 /// in-workout screen's Finish action (TASK-0020 wired the route and the
-/// entry; TASK-0021 implements the summary content).
+/// entry; TASK-0021 implemented the summary content and the save-to-plan
+/// toggle).
 const sessionSummaryRoute = '/session/:id/summary';
 
 /// Builds the concrete path of the summary screen for [sessionId].

@@ -19,7 +19,8 @@ import '../../helpers.dart';
 /// docs/specs/workout-session.md): one page per performed exercise with the
 /// top progress indicator, bottom Done/Skip acting on the current page's
 /// first pending set (one-by-one ordering), inline-editable set values, the
-/// Finish flow entry (stub summary route), the subtle-vs-prominent
+/// Finish flow entry (summary route — content covered by the
+/// session-summary tests, TASK-0021), the subtle-vs-prominent
 /// end-session placement, the time-based countdown (persisted timestamps +
 /// ADR-0003 foreground service) and the explicit reorder mode (TASK-0024's
 /// shared reorder icon). The lifecycle rules (end-with-skipped, save-back on

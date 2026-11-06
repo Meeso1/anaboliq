@@ -91,7 +91,8 @@ GoRouter router(Ref ref) {
             SessionScreen(sessionId: state.pathParameters['id']!),
       ),
       // Post-session summary, reached via the in-workout screen's Finish
-      // action (route wired in TASK-0020; content in TASK-0021).
+      // action (route wired in TASK-0020; content implemented in
+      // TASK-0021).
       GoRoute(
         path: sessionSummaryRoute,
         builder: (context, state) =>

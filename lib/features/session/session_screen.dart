@@ -203,7 +203,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
   /// Bottom action bar of a running session:
   /// - nothing pending anymore → the prominent **Finish** button, leading to
   ///   the session summary route (the session is completed or ended from
-  ///   there; TASK-0021 implements the summary content),
+  ///   there; TASK-0021 implemented the summary content),
   /// - otherwise → Done/Skip acting on the current page's first pending set,
   ///   disabled when the current page has none (decided: disabled, not
   ///   hidden, so the layout stays stable and the page state stays visible).
@@ -357,7 +357,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen>
 
   void _openSummary(String sessionId) {
     // The session keeps running until the summary completes or ends it
-    // (TASK-0021); back from the summary returns to the workout.
+    // (TASK-0021's save-to-plan toggle); back from the summary returns to
+    // the workout.
     context.push(sessionSummaryPath(sessionId));
   }
 
