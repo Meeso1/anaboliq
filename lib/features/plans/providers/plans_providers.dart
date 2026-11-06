@@ -6,6 +6,7 @@ import '../../../data/repositories/plans_repository.dart'
 import '../../exercises/models/exercise_summary.dart';
 import '../models/plan_detail.dart';
 import '../models/plan_summary.dart';
+import '../models/planned_set_defaults.dart';
 
 part 'plans_providers.g.dart';
 
@@ -110,15 +111,29 @@ class PlansController {
   Future<void> reorderPlans(List<String> planIdsInOrder) =>
       _repository.reorderPlans(planIdsInOrder);
 
+  /// One-shot read of a plan's detail as [PlanDetailSummary] DTOs — used by
+  /// the UI e.g. to resolve a freshly added planned exercise for its set
+  /// editor (TASK-0015) without waiting for the watch stream to re-emit.
+  Future<PlanDetailSummary?> getPlanDetail(String planId) async {
+    final detail = await _repository.getPlanDetail(planId);
+    return detail == null ? null : PlanDetailSummary.fromRepository(detail);
+  }
+
   /// Adds [exercise] to the plan, appended at the end of the plan's exercise
-  /// order, with one empty planned set as the starting point — the user edits
-  /// the target values in the set editor (minor decision, workout-plans.md).
-  Future<void> addPlannedExercise(String planId, ExerciseSummary exercise) {
-    return _repository.addPlannedExercise(
+  /// order, with exactly one planned set carrying the default values for the
+  /// exercise's tracking kind ([defaultPlannedSetInput], TASK-0015) — never
+  /// zero sets. Returns the new planned exercise's id so the UI can open its
+  /// set editor right away (TASK-0015).
+  Future<String> addPlannedExercise(
+    String planId,
+    ExerciseSummary exercise,
+  ) async {
+    final created = await _repository.addPlannedExercise(
       planId,
       exercise.id,
-      sets: const [PlannedSetInput()],
+      sets: [defaultPlannedSetInput(exercise.trackingKind)],
     );
+    return created.id;
   }
 
   /// Soft-deletes a planned exercise (with confirmation in the UI). Its

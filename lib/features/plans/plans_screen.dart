@@ -10,19 +10,24 @@ import 'models/plan_detail.dart';
 import 'models/plan_summary.dart';
 import 'providers/plans_providers.dart';
 import 'widgets/confirm_delete_dialog.dart';
+import 'widgets/plan_actions_sheet.dart';
 import 'widgets/plan_carousel.dart';
 import 'widgets/plan_name_dialog.dart';
 import 'widgets/planned_exercise_reorder_list.dart';
 import 'widgets/planned_exercise_tile.dart';
 import 'widgets/set_editor_sheet.dart';
 
-/// The Plans tab (TASK-0001): a plan carousel below the app bar, the selected
-/// plan's exercise list below it, and all plan/exercise management actions —
-/// create, rename, reorder (explicit mode), delete (confirmed, soft) for
-/// plans; add (via the exercise picker), edit sets, reorder (explicit mode)
-/// and delete (confirmed, soft) for planned exercises. The "Start workout"
-/// button pushes the session route outside the shell (ADR-0005); session
-/// behavior itself is TASK-0002.
+/// The Plans tab (TASK-0001): a compact plan carousel below the app bar, the
+/// selected plan's exercise list below it, and all plan/exercise management
+/// actions — create, select, reorder (explicit mode) and delete (confirmed,
+/// soft) for plans, with rename/reorder/delete behind the LONG-PRESS on the
+/// plan name (TASK-0022); add (via the exercise picker), edit sets, reorder
+/// (explicit mode, toggle in the bottom action bar, TASK-0017) and delete
+/// (confirmed, soft) for planned exercises. Exercise tiles show only name +
+/// set count (TASK-0014); adding an exercise creates one default set and
+/// opens its set editor right away (TASK-0015). The "Start workout" button
+/// pushes the session route outside the shell (ADR-0005); session behavior
+/// itself is TASK-0002.
 ///
 /// Dumb widget per ADR-0004: it renders the plans/plan-detail streams and
 /// forwards intents to [PlansController]; the repository is the only place
@@ -57,7 +62,23 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Plans'),
-        actions: _buildActions(plansAsync, detailAsync),
+        actions: [
+          IconButton(
+            key: const Key('createPlanButton'),
+            icon: const Icon(Icons.add),
+            tooltip: 'Create plan',
+            onPressed: _createPlan,
+          ),
+          // Leaving the explicit plan reorder mode — entered via the plan
+          // actions sheet behind the long-press on the plan name (TASK-0022).
+          if (_planReorderMode)
+            IconButton(
+              key: const Key('plansReorderDone'),
+              icon: const Icon(Icons.check),
+              tooltip: 'Done reordering plans',
+              onPressed: () => setState(() => _planReorderMode = false),
+            ),
+        ],
       ),
       body: plansAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -87,8 +108,10 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   onSelect: (planId) => ref
                       .read(selectedPlanIdProvider.notifier)
                       .select(planId),
-                  onRename: _renamePlan,
-                  onDelete: _confirmDeletePlan,
+                  onActions: (plan) => _showPlanActions(
+                    plan,
+                    canReorderPlans: plans.length > 1,
+                  ),
                 ),
               const Divider(height: 1),
               Expanded(child: _buildPlanBody(detailAsync)),
@@ -97,51 +120,6 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
         },
       ),
     );
-  }
-
-  List<Widget> _buildActions(
-    AsyncValue<List<PlanSummary>> plansAsync,
-    AsyncValue<PlanDetailSummary?>? detailAsync,
-  ) {
-    final plans = plansAsync.value ?? const <PlanSummary>[];
-    final exercises =
-        detailAsync?.value?.exercises ?? const <PlannedExerciseSummary>[];
-    return [
-      IconButton(
-        key: const Key('createPlanButton'),
-        icon: const Icon(Icons.add),
-        tooltip: 'Create plan',
-        onPressed: _createPlan,
-      ),
-      if (_planReorderMode)
-        IconButton(
-          key: const Key('plansReorderDone'),
-          icon: const Icon(Icons.check),
-          tooltip: 'Done reordering plans',
-          onPressed: () => setState(() => _planReorderMode = false),
-        )
-      else if (plans.length > 1)
-        IconButton(
-          key: const Key('plansReorderToggle'),
-          icon: const Icon(Icons.swap_vert),
-          tooltip: 'Reorder plans',
-          onPressed: () => setState(() => _planReorderMode = true),
-        ),
-      if (_exerciseReorderMode)
-        IconButton(
-          key: const Key('exercisesReorderDone'),
-          icon: const Icon(Icons.check),
-          tooltip: 'Done reordering exercises',
-          onPressed: () => setState(() => _exerciseReorderMode = false),
-        )
-      else if (exercises.length > 1)
-        IconButton(
-          key: const Key('exercisesReorderToggle'),
-          icon: const Icon(Icons.reorder),
-          tooltip: 'Reorder exercises',
-          onPressed: () => setState(() => _exerciseReorderMode = true),
-        ),
-    ];
   }
 
   /// The exercise list of the selected plan (below the carousel).
@@ -169,6 +147,11 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                 '$sessionNewRoute?planId=${detail.plan.id}',
               ),
               onAddExercise: _addExercise,
+              showExerciseReorderToggle: detail.exercises.length > 1,
+              exerciseReorderActive: _exerciseReorderMode,
+              onToggleExerciseReorder: () => setState(
+                () => _exerciseReorderMode = !_exerciseReorderMode,
+              ),
             ),
           ],
         );
@@ -238,6 +221,31 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     await ref.read(plansControllerProvider).renamePlan(plan.id, name);
   }
 
+  /// TASK-0022: the long-press entry point for a plan's secondary actions.
+  /// Rename and delete keep their existing flows (name dialog / confirmed
+  /// soft delete); the reorder entry switches to the explicit plan reorder
+  /// mode, which keeps the plan-reorder toggle associated with the carousel
+  /// area (TASK-0017) and never sits next to the exercise-reorder toggle.
+  Future<void> _showPlanActions(
+    PlanSummary plan, {
+    required bool canReorderPlans,
+  }) async {
+    final action = await showPlanActionsSheet(
+      context,
+      plan: plan,
+      canReorder: canReorderPlans,
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case PlanAction.rename:
+        await _renamePlan(plan);
+      case PlanAction.reorder:
+        setState(() => _planReorderMode = true);
+      case PlanAction.delete:
+        await _confirmDeletePlan(plan);
+    }
+  }
+
   Future<void> _confirmDeletePlan(PlanSummary plan) async {
     final confirmed = await showDeleteConfirmDialog(
       context,
@@ -255,9 +263,20 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     if (exercise == null || !mounted) return;
     final planId = ref.read(selectedPlanIdProvider);
     if (planId == null) return;
-    await ref
-        .read(plansControllerProvider)
-        .addPlannedExercise(planId, exercise);
+    final controller = ref.read(plansControllerProvider);
+    final plannedExerciseId =
+        await controller.addPlannedExercise(planId, exercise);
+    if (!mounted) return;
+    // TASK-0015: the new planned exercise starts with exactly one default
+    // set ([PlansController.addPlannedExercise]); open its set editor right
+    // away so the defaults can be adjusted immediately. The one-shot read
+    // resolves the fresh row without waiting for the detail stream.
+    final detail = await controller.getPlanDetail(planId);
+    final added = detail?.exercises
+        .where((e) => e.plannedExerciseId == plannedExerciseId)
+        .toList();
+    if (added == null || added.isEmpty || !mounted) return;
+    await showSetEditor(context, added.first);
   }
 
   Future<void> _confirmDeletePlannedExercise(PlannedExerciseSummary item) async {
@@ -365,17 +384,31 @@ class _RunningSessionBanner extends StatelessWidget {
 }
 
 /// Bottom action bar of the plan screen: the "Start workout" entry point for
-/// the selected plan (pushes the session route outside the shell) and the
-/// add-exercise button at the bottom of the exercise list
-/// (docs/specs/workout-plans.md).
+/// the selected plan (pushes the session route outside the shell), the
+/// add-exercise button at the bottom of the exercise list, and — right next
+/// to it — the explicit exercise-reorder toggle (TASK-0017 moved it here from
+/// the app bar so the two reorder toggles are never adjacent; both use the
+/// same reorder icon).
 class _PlanActionBar extends StatelessWidget {
   const _PlanActionBar({
     required this.onStartWorkout,
     required this.onAddExercise,
+    required this.showExerciseReorderToggle,
+    required this.exerciseReorderActive,
+    required this.onToggleExerciseReorder,
   });
 
   final VoidCallback onStartWorkout;
   final VoidCallback onAddExercise;
+
+  /// Shown only with more than one exercise — there is nothing to reorder
+  /// otherwise.
+  final bool showExerciseReorderToggle;
+
+  /// Whether the explicit exercise reorder mode is currently active; the
+  /// toggle then acts as its "Done" button.
+  final bool exerciseReorderActive;
+  final VoidCallback onToggleExerciseReorder;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +417,7 @@ class _PlanActionBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
+          key: const Key('planActionBar'),
           children: [
             Expanded(
               child: FilledButton.icon(
@@ -394,12 +428,29 @@ class _PlanActionBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            OutlinedButton.icon(
+            OutlinedButton(
               key: const Key('addExerciseButton'),
               onPressed: onAddExercise,
-              icon: const Icon(Icons.add),
-              label: const Text('Add exercise'),
+              child: const Text('Add exercise'),
             ),
+            if (showExerciseReorderToggle) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                key: Key(exerciseReorderActive
+                    ? 'exercisesReorderDone'
+                    : 'exercisesReorderToggle'),
+                // Same reorder icon as the plan actions sheet's reorder
+                // entry (TASK-0017).
+                icon: Icon(
+                  exerciseReorderActive ? Icons.check : Icons.reorder,
+                ),
+                tooltip: exerciseReorderActive
+                    ? 'Done reordering exercises'
+                    : 'Reorder exercises',
+                onPressed: onToggleExerciseReorder,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ],
         ),
       ),

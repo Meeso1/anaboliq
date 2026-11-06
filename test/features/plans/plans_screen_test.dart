@@ -4,15 +4,19 @@ import 'package:anaboliq/data/providers.dart';
 import 'package:anaboliq/data/repositories/exercises_repository.dart';
 import 'package:anaboliq/data/repositories/plans_repository.dart';
 import 'package:anaboliq/data/tables/exercises.dart';
+import 'package:anaboliq/features/plans/widgets/plan_carousel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// Widget tests for the plan management screen (TASK-0001):
-/// plan selection, explicit reorder modes, delete confirmations, the
-/// add-exercise flow through the TASK-0005 picker, and the set editor.
+/// Widget tests for the plan management screen (TASK-0001): plan selection,
+/// the explicit reorder modes (unified icon + bottom-bar placement,
+/// TASK-0017), delete confirmations (plan actions behind the plan-name
+/// long-press, TASK-0022), the add-exercise flow through the TASK-0005
+/// picker (default set + immediate editor, TASK-0015), the compact
+/// name + set-count exercise tiles (TASK-0014) and the set editor.
 void main() {
   late AppDatabase db;
   late ExercisesRepository exercises;
@@ -33,6 +37,23 @@ void main() {
         child: const AnaboliqApp(),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the plan actions sheet via the long-press on the plan name
+  /// (TASK-0022 flow) and taps the given action entry: 'rename', 'reorder'
+  /// or 'delete' (keyed as planActionRename/… in the sheet).
+  Future<void> openPlanActions(
+    WidgetTester tester,
+    String planName,
+    String planId,
+    String action,
+  ) async {
+    final capitalized =
+        '${action.substring(0, 1).toUpperCase()}${action.substring(1)}';
+    await tester.longPress(find.text(planName));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('planAction$capitalized-$planId')));
     await tester.pumpAndSettle();
   }
 
@@ -122,14 +143,13 @@ void main() {
 
     await pumpApp(tester);
 
-    // The carousel shows no drag handles outside the reorder mode.
+    // The carousel shows no drag handles outside the reorder mode, and the
+    // reorder entry lives behind the long-press on the plan name (TASK-0022).
     expect(find.byIcon(Icons.drag_handle), findsNothing);
     expect(find.byKey(Key('planCard-${alpha.id}')), findsOneWidget);
-    expect(find.byKey(const Key('plansReorderToggle')), findsOneWidget);
+    await openPlanActions(tester, 'Alpha', alpha.id, 'reorder');
 
     // Entering the mode replaces the carousel with a vertical reorder list.
-    await tester.tap(find.byKey(const Key('plansReorderToggle')));
-    await tester.pumpAndSettle();
     expect(find.byKey(Key('planReorderHandle-${alpha.id}')), findsOneWidget);
     expect(find.byKey(Key('planCard-${alpha.id}')), findsNothing);
 
@@ -156,6 +176,48 @@ void main() {
   });
 
   testWidgets(
+      'TASK-0017: both reorder entries use the same icon and the '
+      'exercise-reorder toggle sits in the bottom action bar', (tester) async {
+    final squat = await exercises
+        .createExercise(name: 'Squat', trackingKind: TrackingKind.repsWeight);
+    final bench = await exercises.createExercise(
+        name: 'Bench press', trackingKind: TrackingKind.repsWeight);
+    final push = await plans.createPlan('Push day');
+    // A second plan so the actions sheet offers the plan-reorder entry.
+    await plans.createPlan('Leg day');
+    await plans.addPlannedExercise(push.id, squat.id);
+    await plans.addPlannedExercise(push.id, bench.id);
+
+    await pumpApp(tester);
+
+    // The exercise-reorder toggle is part of the bottom action bar, next to
+    // the add-exercise button — not in the app bar.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('planActionBar')),
+        matching: find.byKey(const Key('exercisesReorderToggle')),
+      ),
+      findsOneWidget,
+    );
+    final exerciseToggle = tester.widget<IconButton>(
+      find.byKey(const Key('exercisesReorderToggle')),
+    );
+    expect((exerciseToggle.icon as Icon).icon, Icons.reorder);
+
+    // The old app-bar plan-reorder toggle is gone; the plan reorder entry
+    // lives in the long-press actions sheet and uses the SAME icon.
+    expect(find.byKey(const Key('plansReorderToggle')), findsNothing);
+    await tester.longPress(find.text('Push day'));
+    await tester.pumpAndSettle();
+    final reorderEntry = tester.widget<ListTile>(
+      find.byKey(Key('planActionReorder-${push.id}')),
+    );
+    expect((reorderEntry.leading as Icon).icon, Icons.reorder);
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets(
       'deleting a plan requires confirmation: cancel keeps it, confirm '
       'soft-deletes it with its exercises', (tester) async {
     final squat = await exercises
@@ -166,8 +228,7 @@ void main() {
     await pumpApp(tester);
 
     // Cancel keeps the plan (and its exercises) untouched.
-    await tester.tap(find.byKey(Key('planDeleteButton-${plan.id}')));
-    await tester.pumpAndSettle();
+    await openPlanActions(tester, 'Push day', plan.id, 'delete');
     expect(find.text('Delete "Push day"?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -177,8 +238,7 @@ void main() {
         isNull);
 
     // Confirming soft-deletes the plan and its planned exercises.
-    await tester.tap(find.byKey(Key('planDeleteButton-${plan.id}')));
-    await tester.pumpAndSettle();
+    await openPlanActions(tester, 'Push day', plan.id, 'delete');
     await tester.tap(find.byKey(const Key('deletePlanConfirmButton')));
     await tester.pumpAndSettle();
 
@@ -239,8 +299,8 @@ void main() {
   });
 
   testWidgets(
-      'add-exercise flow: the picker opens from the bottom action bar and '
-      'picking appends a planned exercise with one empty set', (tester) async {
+      'add-exercise flow: picking an exercise creates one default set and '
+      'opens the set editor right away (TASK-0015)', (tester) async {
     final squat = await exercises
         .createExercise(name: 'Squat', trackingKind: TrackingKind.repsWeight);
     final plan = await plans.createPlan('Leg day');
@@ -256,15 +316,41 @@ void main() {
     await tester.tap(find.text('Squat'));
     await tester.pumpAndSettle();
 
-    // The exercise appears in the plan with one empty planned set.
-    expect(find.text('Squat'), findsOneWidget);
-    expect(find.textContaining('1 set'), findsOneWidget);
+    // The set editor for the new planned exercise opened automatically.
+    expect(find.text('Edit sets · Squat'), findsOneWidget);
+
+    // Exactly one planned set, carrying the default values per tracking
+    // kind (reps + weight: 8 reps @ 0 kg), in the database...
     final detail = await plans.getPlanDetail(plan.id);
-    expect(detail!.exercises, hasLength(1));
+    final sets = detail!.exercises.single.sets;
+    expect(detail.exercises, hasLength(1));
     expect(detail.exercises.single.exercise.id, squat.id);
-    expect(detail.exercises.single.sets, hasLength(1));
-    expect(detail.exercises.single.sets.single.reps, isNull);
-    expect(detail.exercises.single.sets.single.weight, isNull);
+    expect(sets, hasLength(1));
+    expect(sets.single.reps, 8);
+    expect(sets.single.weight, 0);
+
+    // ...and staged in the editor fields.
+    final setId = sets.single.id;
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorRepsField-$setId')))
+          .controller
+          ?.text,
+      '8',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorWeightField-$setId')))
+          .controller
+          ?.text,
+      '0',
+    );
+
+    // Done closes the editor; the tile shows the exercise with one set.
+    await tester.tap(find.byKey(const Key('setEditorDoneButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.text('1 set'), findsOneWidget);
 
     await unmountTreeAndDrainTimers(tester);
   });
@@ -357,6 +443,59 @@ void main() {
   });
 
   testWidgets(
+      'TASK-0014: planned-exercise tile shows only the exercise name and '
+      'the set count — values stay in the set editor', (tester) async {
+    final bench = await exercises.createExercise(
+        name: 'Bench press', trackingKind: TrackingKind.repsWeight);
+    final plan = await plans.createPlan('Push day');
+    await plans.addPlannedExercise(
+      plan.id,
+      bench.id,
+      sets: const [
+        PlannedSetInput(reps: 10, weight: 60),
+        PlannedSetInput(reps: 8, weight: 70),
+      ],
+    );
+
+    await pumpApp(tester);
+
+    // The tile renders the name and the set count...
+    expect(find.text('Bench press'), findsOneWidget);
+    expect(find.text('2 sets'), findsOneWidget);
+    // ...and nothing else: no tracking-kind label, no per-set values.
+    expect(find.text('Reps + weight'), findsNothing);
+    expect(find.text('10 reps'), findsNothing);
+    expect(find.text('60 kg'), findsNothing);
+    expect(find.textContaining('kg'), findsNothing);
+    expect(find.text('70'), findsNothing);
+
+    // The values remain visible and editable in the set editor.
+    await tester.tap(find.text('Bench press'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit sets · Bench press'), findsOneWidget);
+    final setId =
+        (await plans.getPlanDetail(plan.id))!.exercises.single.sets.first.id;
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorRepsField-$setId')))
+          .controller
+          ?.text,
+      '10',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(Key('setEditorWeightField-$setId')))
+          .controller
+          ?.text,
+      '60',
+    );
+    await tester.tap(find.byKey(const Key('setEditorDoneButton')));
+    await tester.pumpAndSettle();
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets(
       'creating a plan requires a non-empty name and selects the new plan',
       (tester) async {
     await pumpApp(tester);
@@ -390,8 +529,8 @@ void main() {
     final plan = await plans.createPlan('Push day');
     await pumpApp(tester);
 
-    await tester.tap(find.byKey(Key('planEditButton-${plan.id}')));
-    await tester.pumpAndSettle();
+    // TASK-0022: rename lives behind the long-press on the plan name.
+    await openPlanActions(tester, 'Push day', plan.id, 'rename');
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('planNameField')))
@@ -407,6 +546,60 @@ void main() {
 
     expect(find.text('Push & pull'), findsOneWidget);
     expect((await db.select(db.plans).get()).single.name, 'Push & pull');
+
+    await unmountTreeAndDrainTimers(tester);
+  });
+
+  testWidgets(
+      'TASK-0022: plan panels render compact; the long-press on the plan '
+      'name opens the actions menu with working rename and delete',
+      (tester) async {
+    final plan = await plans.createPlan('Push day');
+    await pumpApp(tester);
+
+    // The carousel panels are visibly more compact than the previous
+    // 112 px-tall cards.
+    expect(tester.getSize(find.byType(PlanCarousel)).height, lessThan(100));
+
+    // The long-press on the plan name opens the actions sheet; with a single
+    // plan there is no reorder entry (nothing to reorder).
+    await tester.longPress(find.text('Push day'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('planActionRename-${plan.id}')), findsOneWidget);
+    expect(find.byKey(Key('planActionDelete-${plan.id}')), findsOneWidget);
+    expect(find.byKey(Key('planActionReorder-${plan.id}')), findsNothing);
+
+    // Rename from the menu.
+    await tester.tap(find.byKey(Key('planActionRename-${plan.id}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('planNameField')), 'Push & pull');
+    await tester.tap(find.byKey(const Key('planSaveButton')));
+    await tester.pumpAndSettle();
+    expect(find.text('Push & pull'), findsOneWidget);
+    expect((await db.select(db.plans).get()).single.name, 'Push & pull');
+
+    // Delete from the menu still requires confirmation; cancelling keeps
+    // the plan.
+    await tester.longPress(find.text('Push & pull'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('planActionDelete-${plan.id}')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete "Push & pull"?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Push & pull'), findsOneWidget);
+    expect((await db.select(db.plans).get()).single.deletedAt, isNull);
+
+    // Confirming soft-deletes the plan.
+    await tester.longPress(find.text('Push & pull'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('planActionDelete-${plan.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('deletePlanConfirmButton')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No plans yet'), findsOneWidget);
+    expect((await db.select(db.plans).get()).single.deletedAt, isNotNull);
 
     await unmountTreeAndDrainTimers(tester);
   });

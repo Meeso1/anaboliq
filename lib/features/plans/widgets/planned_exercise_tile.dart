@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/tables/exercises.dart';
-import '../../exercises/widgets/tracking_kind_label.dart';
 import '../models/plan_detail.dart';
 
 /// One planned-exercise row in the selected plan's exercise list.
+///
+/// Per TASK-0014 the tile is a compact summary: only the exercise name and
+/// the number of planned sets (e.g. "Bench press · 3 sets") — no
+/// tracking-kind label and no per-set values. The full set configuration
+/// stays one tap away in the set editor sheet.
 ///
 /// Tapping the row (or the edit button) opens the set editor; the delete
 /// button asks for confirmation. In the explicit exercise reorder mode the
@@ -44,9 +47,7 @@ class PlannedExerciseTile extends StatelessWidget {
                   backgroundColor: Color(item.exercise.color!),
                 )),
       title: Text(item.exercise.name),
-      subtitle: Text(
-        '${trackingKindLabel(item.exercise.trackingKind)} · ${_setSummary()}',
-      ),
+      subtitle: Text(_setCountLabel()),
       trailing: showActions
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -73,29 +74,10 @@ class PlannedExerciseTile extends StatelessWidget {
     );
   }
 
-  /// Short one-line summary of the planned sets, e.g. `3 sets · 10 reps @ 60`
-  /// (reps + weight), `2 sets · 45 s` (time) or `1 set · 5 m` (distance).
-  /// Units are fixed for now (kg/m); a proper unit system comes with the
-  /// session/history work.
-  String _setSummary() {
+  /// `"3 sets"` / `"1 set"` — the tile's only set information (TASK-0014).
+  /// The per-set target values live in the set editor sheet.
+  String _setCountLabel() {
     final count = item.sets.length;
-    final countLabel = '$count ${count == 1 ? 'set' : 'sets'}';
-    if (item.sets.isEmpty) return countLabel;
-    final first = item.sets.first;
-    final detail = switch (item.exercise.trackingKind) {
-      TrackingKind.repsWeight => [
-          if (first.reps != null) '${first.reps} reps',
-          if (first.weight != null) '${_formatValue(first.weight!)} kg',
-        ].join(' @ '),
-      TrackingKind.time => first.durationSeconds == null
-          ? ''
-          : '${first.durationSeconds} s',
-      TrackingKind.distance =>
-        first.distance == null ? '' : '${_formatValue(first.distance!)} m',
-    };
-    return detail.isEmpty ? countLabel : '$countLabel · $detail';
+    return '$count ${count == 1 ? 'set' : 'sets'}';
   }
-
-  String _formatValue(double value) =>
-      value == value.roundToDouble() ? value.toStringAsFixed(0) : '$value';
 }

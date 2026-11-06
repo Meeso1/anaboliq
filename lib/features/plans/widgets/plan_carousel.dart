@@ -5,7 +5,13 @@ import '../models/plan_summary.dart';
 /// Horizontal plan carousel, positioned below the app bar and above the
 /// exercise list (docs/specs/workout-plans.md). The selected plan is
 /// highlighted; tapping a card selects it and switches the exercise list
-/// below. Each card offers rename and (confirmed) delete actions.
+/// below.
+///
+/// TASK-0022: the panels are compact (name-only cards, roughly half the
+/// previous vertical space) and carry no inline action buttons. The secondary
+/// plan actions — rename, reorder-mode entry (TASK-0017), delete — open via a
+/// LONG-PRESS on the plan name ([onActions]); creating plans, selecting them
+/// and starting the workout stay directly reachable on the plan screen.
 ///
 /// Reordering happens only in the explicit plan reorder mode
 /// ([PlanReorderList]) — never by dragging here.
@@ -15,20 +21,23 @@ class PlanCarousel extends StatelessWidget {
     required this.plans,
     required this.selectedId,
     required this.onSelect,
-    required this.onRename,
-    required this.onDelete,
+    required this.onActions,
   });
 
   final List<PlanSummary> plans;
   final String? selectedId;
   final ValueChanged<String> onSelect;
-  final ValueChanged<PlanSummary> onRename;
-  final ValueChanged<PlanSummary> onDelete;
+
+  /// Opens the plan's actions sheet (rename / reorder / delete) — the
+  /// long-press entry point of TASK-0022.
+  final ValueChanged<PlanSummary> onActions;
 
   @override
   Widget build(BuildContext context) {
+    // Compact panel height (TASK-0022): down from the previous 112 so the
+    // exercise list below gets more room.
     return SizedBox(
-      height: 112,
+      height: 72,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -40,8 +49,7 @@ class PlanCarousel extends StatelessWidget {
             plan: plan,
             selected: plan.id == selectedId,
             onSelect: () => onSelect(plan.id),
-            onRename: () => onRename(plan),
-            onDelete: () => onDelete(plan),
+            onActions: () => onActions(plan),
           );
         },
       ),
@@ -55,60 +63,37 @@ class _PlanCard extends StatelessWidget {
     required this.plan,
     required this.selected,
     required this.onSelect,
-    required this.onRename,
-    required this.onDelete,
+    required this.onActions,
   });
 
   final PlanSummary plan;
   final bool selected;
   final VoidCallback onSelect;
-  final VoidCallback onRename;
-  final VoidCallback onDelete;
+  final VoidCallback onActions;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onSelect,
+      // TASK-0022: a long-press on the plan name (the card's whole surface is
+      // the name) opens the actions sheet; rename/delete/reorder stay off the
+      // compact panel.
+      onLongPress: onActions,
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 4),
         color: selected
             ? colorScheme.primaryContainer
             : colorScheme.surfaceContainerHighest,
         child: Container(
-          width: 168,
-          padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  plan.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    key: Key('planEditButton-${plan.id}'),
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: 'Rename plan',
-                    onPressed: onRename,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  IconButton(
-                    key: Key('planDeleteButton-${plan.id}'),
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                    tooltip: 'Delete plan',
-                    onPressed: onDelete,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ],
+          width: 160,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.centerLeft,
+          child: Text(
+            plan.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
       ),
