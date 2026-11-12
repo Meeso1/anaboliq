@@ -1,6 +1,10 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../style_demo/style_demo_routes.dart';
 import '../models/app_theme.dart';
 import '../providers/theme_providers.dart';
 
@@ -10,11 +14,23 @@ import '../providers/theme_providers.dart';
 /// Light / Dark) and the theme palette without disturbing the tab layout
 /// (docs/specs/app-theming.md, ADR-0006).
 class ThemeSwitcherButton extends ConsumerWidget {
-  const ThemeSwitcherButton({super.key, this.onLongPress});
+  const ThemeSwitcherButton({
+    super.key,
+    this.onLongPress,
+    this.useCupertinoIcon = false,
+  });
 
-  /// Optional long-press hook for future extension (e.g. a quick-cycle
-  /// gesture); currently unused by the shell.
+  /// Optional long-press hook: on the `feature/style-demo` branch this
+  /// opens the temporary style-design demo (TASK-0031).
   final VoidCallback? onLongPress;
+
+  /// Demo hook: swaps the palette icon to its Cupertino equivalent while
+  /// the style demo's icon toggle is active (TASK-0031).
+  final bool useCupertinoIcon;
+
+  /// Sentinel selection value for the debug-only style-demo menu entry
+  /// (kept distinct from `ThemeMode` and theme-id `String` values).
+  static const _styleDemoSelection = _StyleDemoSelection();
 
   /// Mode rows shown at the top of the menu, in display order.
   static const _modeEntries = <(ThemeMode, String)>[
@@ -66,6 +82,14 @@ class ThemeSwitcherButton extends ConsumerWidget {
               checked: theme.id == preference.themeId,
             ),
           ),
+        if (kDebugMode && onLongPress != null) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem<Object>(
+            key: Key('themePalette_styleDemo'),
+            value: _styleDemoSelection,
+            child: _MenuRow(label: 'Style Demo (temp)', checked: false),
+          ),
+        ],
       ],
     );
     if (selection == null || !context.mounted) return;
@@ -75,24 +99,30 @@ class ThemeSwitcherButton extends ConsumerWidget {
         await controller.setThemeMode(mode);
       case final String themeId:
         await controller.setThemeId(themeId);
+      case _styleDemoSelection:
+        await context.push(styleDemoRoute);
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final button = IconButton(
+    // Long-press is wired through IconButton.onLongPress rather than an
+    // outer GestureDetector: the button's own tooltip registers a competing
+    // long-press recognizer that would otherwise win the gesture arena and
+    // starve an outer wrapper (found on the style-demo branch).
+    return IconButton(
       key: const Key('themeSwitcherButton'),
       onPressed: () => _openMenu(context, ref),
-      icon: const Icon(Icons.palette_outlined, size: 18),
+      onLongPress: onLongPress,
+      icon: useCupertinoIcon
+          ? const Icon(CupertinoIcons.paintbrush, size: 18)
+          : const Icon(Icons.palette_outlined, size: 18),
       tooltip: 'Theme',
       visualDensity: VisualDensity.compact,
       color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(
         alpha: 0.72,
       ),
     );
-    return onLongPress == null
-        ? button
-        : GestureDetector(onLongPress: onLongPress, child: button);
   }
 }
 
@@ -125,4 +155,11 @@ class _MenuRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Marker selection value for the debug-only style-demo menu entry
+/// (`feature/style-demo`, TASK-0031), kept as a distinct type so it never
+/// collides with the `ThemeMode` and theme-id `String` menu values.
+class _StyleDemoSelection {
+  const _StyleDemoSelection();
 }
