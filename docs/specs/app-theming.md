@@ -50,3 +50,12 @@ Controls the visual appearance of `anaboliq` across light and dark modes, manage
 
 - **Semantic token usage:** Screens and widgets consume `Theme.of(context)` (`ColorScheme` and `TextTheme` roles) rather than hardcoded palette colors so theme changes propagate across all features (Plans, Exercises, Session, History).
 - **Local-first:** Theme loading and saving require no network access and degrade gracefully to defaults if local preference storage is unavailable (such as headless widget tests).
+
+## Temporary Style-Design Demo (Branch-Only)
+
+> **Temporary / Branch-Only (`feature/style-demo`):** This section documents an experimental live style-design panel kept exclusively on `feature/style-demo` (not merged to `main`) so designers/developers can tune theme parameters at runtime and export Dart `ThemeData` code.
+
+- **Entry points (branch-only):** `lib/features/style_demo/models/style_demo_config.dart`, `lib/features/style_demo/providers/style_demo_providers.dart`, `lib/features/style_demo/style_demo_screen.dart`, `lib/features/style_demo/style_demo_routes.dart`.
+- **Opening the demo:** Long-pressing the temporary corner theme-switcher icon in `_NavigationShell` (or choosing the debug-mode menu item in the switcher popup) pushes `/_style-demo` outside the navigation shell.
+- **Live tweaking:** Sliders and toggles update a Riverpod notifier (`StyleDemoController`) that overrides `AnaboliqApp`'s runtime `ThemeData` across seed color (hue/saturation), light/dark base, font family, text scale, corner rounding, card elevation, and icon style (Material vs Cupertino).
+- **Code export:** A **Print ThemeData** action dumps a formatted `ThemeData(...)` Dart snippet to the debug console (and copies it to the clipboard) so finalized values can be pasted into `lib/features/theming/models/app_theme.dart` on `main`.
