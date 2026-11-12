@@ -28,7 +28,7 @@ Controls the visual appearance of `anaboliq` across light and dark modes, manage
 ### Theme Modes & Registered Themes
 
 - The app supports three brightness modes: **System** (follows OS brightness), **Light**, and **Dark**.
-- Themes are registered in an ordered list of named definitions (starting with **Teal** as the default theme and **Cobalt** as an additional built-in palette so multi-theme switching works out of the box).
+- Themes are registered in an ordered list of named definitions (starting with **Teal** as the default theme, plus **Cobalt** and **Ember** palettes so multi-theme switching works out of the box).
 - Each theme provides tailored light and dark styling for Material 3 color schemes, typography, app bars, bottom navigation bar, cards, inputs, buttons, dialogs, bottom sheets, chips, dividers, list tiles, and snackbars.
 
 ### Temporary Corner Theme Switcher

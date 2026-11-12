@@ -61,7 +61,8 @@ status: accepted
 ## Code Entry Points
 
 - `lib/app.dart` — go_router `ShellRoute` with the Plans · History bottom-nav
-  tabs; the Plans tab is the real plan screen (TASK-0001) and the History tab
+  tabs (plus the temporary corner `ThemeSwitcherButton` overlay in
+  `_NavigationShell`, ADR-0006 / TASK-0028); the Plans tab is the real plan screen (TASK-0001) and the History tab
   the real calendar/list history screen (TASK-0003). The history day view
   (`/history/day/:date`) and session detail view (`/history/session/:id`) are
   pushed OUTSIDE the shell like the session flow (TASK-0003) — no bottom

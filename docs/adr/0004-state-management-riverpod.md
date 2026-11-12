@@ -132,3 +132,10 @@ applied to the plans feature in TASK-0001: `PlanSummary`, `PlanDetail`,
   layering rule — no providers, no database access; tests must use the
   bounded-pump convention documented in `test/helpers.dart` for screens
   using the ticker.
+- `lib/features/theming/` — app theming, persistence, and temporary corner
+  switcher (implemented, TASK-0029, ADR-0006): `models/app_theme.dart`
+  ([AppThemeDefinition], [ThemePreference], `appThemes`),
+  `data/theme_preferences_repository.dart` ([ThemePreferencesRepository],
+  [SharedPrefsThemeRepository]), `providers/theme_providers.dart`
+  (`ThemeController`), and `widgets/theme_switcher_button.dart`
+  ([ThemeSwitcherButton]).
