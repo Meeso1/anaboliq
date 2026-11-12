@@ -14,6 +14,9 @@ import 'features/session/session_routes.dart';
 import 'features/session/session_screen.dart';
 import 'features/session/session_start_screen.dart';
 import 'features/session/session_summary_screen.dart';
+import 'features/theming/models/app_theme.dart';
+import 'features/theming/providers/theme_providers.dart';
+import 'features/theming/widgets/theme_switcher_button.dart';
 
 part 'app.g.dart';
 
@@ -21,17 +24,21 @@ part 'app.g.dart';
 const _plansPath = '/plans';
 const _historyPath = '/history';
 
-/// Root widget: `MaterialApp.router` on top of the [routerProvider].
+/// Root widget: `MaterialApp.router` on top of the [routerProvider]. The
+/// light/dark `ThemeData` pair and the brightness mode come from the
+/// [ThemeController] (persisted appearance preference, ADR-0006).
 class AnaboliqApp extends ConsumerWidget {
   const AnaboliqApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themePref = ref.watch(themeControllerProvider);
+    final activeTheme = resolveAppTheme(themePref.themeId);
     return MaterialApp.router(
       title: 'anaboliq',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-      ),
+      theme: activeTheme.light,
+      darkTheme: activeTheme.dark,
+      themeMode: themePref.themeMode,
       routerConfig: ref.watch(routerProvider),
     );
   }
@@ -132,7 +139,11 @@ GoRouter router(Ref ref) {
   return router;
 }
 
-/// The navigation shell: tab content plus the bottom navigation bar.
+/// The navigation shell: tab content plus the bottom navigation bar, with
+/// the temporary corner [ThemeSwitcherButton] overlaid in the bar's
+/// bottom-right corner (docs/specs/app-theming.md, ADR-0006). The overlay
+/// is a `Stack` sibling of the [NavigationBar] — it does not disturb the
+/// tab layout and stays clear of the screens' app-bar actions.
 class _NavigationShell extends StatelessWidget {
   const _NavigationShell({required this.location, required this.child});
 
@@ -144,20 +155,34 @@ class _NavigationShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: location.startsWith(_plansPath) ? 0 : 1,
-        onDestinationSelected: (index) =>
-            context.go(index == 0 ? _plansPath : _historyPath),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.fitness_center_outlined),
-            selectedIcon: Icon(Icons.fitness_center),
-            label: 'Plans',
+      bottomNavigationBar: Stack(
+        children: [
+          NavigationBar(
+            selectedIndex: location.startsWith(_plansPath) ? 0 : 1,
+            onDestinationSelected: (index) =>
+                context.go(index == 0 ? _plansPath : _historyPath),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.fitness_center_outlined),
+                selectedIcon: Icon(Icons.fitness_center),
+                label: 'Plans',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.history_outlined),
+                selectedIcon: Icon(Icons.history),
+                label: 'History',
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: 'History',
+          const Positioned(
+            right: 4,
+            top: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              left: false,
+              child: Center(child: ThemeSwitcherButton()),
+            ),
           ),
         ],
       ),

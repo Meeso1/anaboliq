@@ -44,6 +44,7 @@ dependencies:
   flutter_riverpod: ^3.4.3
   # Runtime POST_NOTIFICATIONS request on Android 13+ (TASK-0002 / ADR-0003).
   permission_handler: ^13.0.2
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
